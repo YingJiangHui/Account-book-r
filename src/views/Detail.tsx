@@ -1,4 +1,4 @@
-import React, {FC, memo, useContext, useEffect, useState} from 'react';
+import React, {FC, memo, useContext, useEffect, useMemo, useState} from 'react';
 import Layout from '../component/common/Layout';
 import OpenRecordButton from '../component/ComponentDetail/OpenRecordButton';
 import KeepAccounts from 'component/KeepAccounts/KeepAccounts';
@@ -6,108 +6,151 @@ import Records from 'component/ComponentDetail/Records';
 import {Header, Wrapper} from 'component/ComponentDetail/style';
 import Tooltip from '../component/PopUp/Tooltip';
 import dayjs from 'dayjs';
-import PopUpMonthBox from '../component/PopUp/PopUpMonthBox';
-import PopUpTagBox from '../component/PopUp/PopUpTagBox';
+import PopUpMonthBox, {PeriodValue} from '../component/PopUp/PopUpMonthBox';
 import 'style/animation.scss';
 import NotData from '../component/common/NotData';
 import monetaryUnit from 'lib/monetaryUnitFormat';
-
-
 import Context from 'contexts/context';
+import {MAIN_LEDGER_ID} from 'lib/types';
 
+type DayGroup = {
+  date: string;
+  items: RecordItem[];
+};
 
-const nowMonth = dayjs(new Date()).format('YYYY年MM月');
 const Detail: FC = memo(() => {
+  const {
+    createRecord,
+    deleteRecord,
+    getAmount,
+    records,
+    categoryRecords,
+    filterDateRecord,
+    currentLedgerId,
+  } = useContext(Context);
 
-  const {tags, findTagUseText, createRecord, deleteRecord, getAmount, records, categoryRecords, filterDateRecord, filterTagRecord} = useContext(Context);
-
-  const [visibleAccounts, setVisibleAccounts] = useState<boolean>(false);
+  const [visibleAccounts, setVisibleAccounts] = useState(false);
   const [visibleMonth, setVisibleMonth] = useState(false);
   const [visibleTip, setVisibleTip] = useState(false);
-  const [visibleTag, setVisibleTag] = useState(false);
-
-  const [tagName, setTagName] = useState('全部类型');
-  const [appearMonth, setAppearMonth] = useState(nowMonth);
+  const [periodLabel, setPeriodLabel] = useState(
+    currentLedgerId === MAIN_LEDGER_ID ? dayjs().format('YYYY年MM月') : '全部时间'
+  );
+  const [period, setPeriod] = useState<PeriodValue>(
+    currentLedgerId === MAIN_LEDGER_ID
+      ? {mode: 'month', date: dayjs()}
+      : {mode: 'all'}
+  );
   const [recordList, setRecordList] = useState<RecordItem[]>([]);
-  const [tagId, setTagId] = useState<number>(0);
-  const [recordGroup, setRecordGroup] = useState<any[][]>([]);
-
+  const [recordGroup, setRecordGroup] = useState<DayGroup[]>([]);
   const [amount, setAmount] = useState({'+': 0, '-': 0});
 
   useEffect(() => {
-    const {'+': a, '-': b} = categoryRecords(recordList);
-    setAmount({'+': getAmount(a), '-': getAmount(b)});
+    if (currentLedgerId === MAIN_LEDGER_ID) {
+      setPeriod({mode: 'month', date: dayjs()});
+      setPeriodLabel(dayjs().format('YYYY年MM月'));
+    } else {
+      setPeriod({mode: 'all'});
+      setPeriodLabel('全部时间');
+    }
+  }, [currentLedgerId]);
+
+  useEffect(() => {
+    let rs = records || [];
+    if (period.mode === 'month') {
+      rs = filterDateRecord(rs, period.date.format('YYYY年MM月'), 'month');
+    } else if (period.mode === 'year') {
+      rs = filterDateRecord(rs, `${period.year}年`, 'year');
+    }
+    setRecordList(rs);
+  }, [records, period, filterDateRecord]);
+
+  useEffect(() => {
+    const groups = categoryRecords(recordList);
+    setAmount({'+': getAmount(groups['+']), '-': getAmount(groups['-'])});
   }, [recordList, categoryRecords, getAmount]);
 
   useEffect(() => {
-    setRecordList(records);
-  }, [records]);
-  useEffect(() => {
-    let rs = filterDateRecord(records, appearMonth, 'month');
-    if (tagId) {
-      rs = filterTagRecord(rs, tagId);
-    }
-    setRecordList(() => rs);
-  }, [tagId, appearMonth, filterDateRecord, filterTagRecord, records]);
-
-
-  useEffect(() => {
-    setRecordGroup(Object.entries(
-      recordList.reduce((obj: { [key: string]: RecordItem[] }, rs) => {
-        const day = dayjs(rs.createAt).format('YYYY-MM-DD');
-        return {...obj, [day]: (day in obj ? obj[day].concat([rs]) : [rs])};
-      }, {})
-    ));
+    const map: {[key: string]: RecordItem[]} = {};
+    recordList.forEach((item) => {
+      const day = dayjs(item.createAt).format('YYYY-MM-DD');
+      if (!map[day]) {
+        map[day] = [];
+      }
+      map[day].push(item);
+    });
+    setRecordGroup(
+      Object.keys(map).map((date) => ({
+        date,
+        items: map[date],
+      }))
+    );
   }, [recordList]);
+
+  const emptyText = useMemo(() => {
+    if (currentLedgerId !== MAIN_LEDGER_ID && (!records || records.length === 0)) {
+      return '这次还没有花费';
+    }
+    return '暂无记录...';
+  }, [currentLedgerId, records]);
+
   return (
     <>
       <Layout>
         <Header>
-          <button onClick={() => {setVisibleTag(true);}}>{tagName}</button>
+          <button type="button" onClick={() => setVisibleMonth(true)}>
+            {periodLabel}
+          </button>
           <ol>
-            <li onClick={() => {setVisibleMonth(true);}}>{appearMonth}</li>
             <li>总支出￥{monetaryUnit(amount['-'], true)}</li>
             <li>总收入￥{monetaryUnit(amount['+'], true)}</li>
           </ol>
         </Header>
         <Wrapper>
-          {recordGroup.length === 0 ? <NotData text={'暂无记录...'}/> : recordGroup.map(([date, records]) =>
-            <Records onRemove={(id: number) => {deleteRecord(id);}} key={date} records={records}/>
+          {recordGroup.length === 0 ? (
+            <NotData text={emptyText} />
+          ) : (
+            recordGroup.map((group) => (
+              <Records
+                onRemove={(id: number) => {
+                  deleteRecord(id);
+                }}
+                key={group.date}
+                records={group.items}
+              />
+            ))
           )}
         </Wrapper>
       </Layout>
-      <OpenRecordButton onClick={() => setVisibleAccounts(true)}/>
+      <OpenRecordButton onClick={() => setVisibleAccounts(true)} />
 
       <KeepAccounts
         ensure={(record: RecordItem) => {
           createRecord(record);
           setVisibleTip(true);
         }}
-        isVisible={(value: boolean) => {setVisibleAccounts(value);}}
+        isVisible={(value: boolean) => {
+          setVisibleAccounts(value);
+        }}
         show={visibleAccounts}
       />
       <PopUpMonthBox
         show={visibleMonth}
         close={() => setVisibleMonth(false)}
-        onChange={(value: dayjs.Dayjs) => {
-          setAppearMonth(value.format('YYYY年MM月'));
-          setVisibleMonth(false);
+        value={period}
+        onChange={(next) => {
+          setPeriod(next);
+          if (next.mode === 'month') {
+            setPeriodLabel(next.date.format('YYYY年MM月'));
+          } else if (next.mode === 'year') {
+            setPeriodLabel(`${next.year}年全年`);
+          } else {
+            setPeriodLabel('全部时间');
+          }
         }}
       />
-      <PopUpTagBox
-        value={tags} show={visibleTag} close={() => setVisibleTag(false)}
-        onChange={(value: string, category: Category | undefined) => {
-          setTagName(value);
-          setVisibleTag(false);
-          if (category)
-            setTagId(findTagUseText(value, category)!.id);
-          else
-            setTagId(0);
-        }}/>
-      <Tooltip onChange={(value: boolean) => setVisibleTip(value)} value='记一笔' inProp={visibleTip}/>
+      <Tooltip onChange={(value: boolean) => setVisibleTip(value)} value="记一笔" inProp={visibleTip} />
     </>
   );
-
 });
 
 export default Detail;

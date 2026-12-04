@@ -17,6 +17,7 @@ type Props={
   onClick?:()=>void
   className?:string
   show?:boolean
+  children?: React.ReactNode
 }
 const Cover:FC<Props> =({className,children,show,onClick})=>{
   return(

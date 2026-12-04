@@ -22,6 +22,7 @@ type Props = {
   isVisible: (isVisible: boolean) => void
   style?: {}
   className?: string
+  children?: React.ReactNode
 }
 
 const PopUp: FC<Props> = ({show, children, style, className, isVisible}) => {

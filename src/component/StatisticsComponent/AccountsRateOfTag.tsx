@@ -30,7 +30,15 @@ const AccountsRateOfTag: FC<Props> = ({value, totalAmount}) => {
     const tagItemChart = [];
 
     for (let key in amountList) {
-      tagItemChart.push(<TagItemChart key={key} index={key} value={amountList[key]} totalAmount={amount}/>);
+      tagItemChart.push(
+        <TagItemChart
+          key={key}
+          index={key}
+          value={amountList[key]}
+          totalAmount={amount}
+          category={category}
+        />
+      );
     }
 
     return tagItemChart;

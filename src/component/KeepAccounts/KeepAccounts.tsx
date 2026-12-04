@@ -1,58 +1,95 @@
-import React, {FC, memo, useCallback, useContext, useEffect, useState} from 'react';
-import 'style/index.scss';
-import Close from 'component/KeepAccounts/components/Close';
-import Pad from 'component/KeepAccounts/components/Pad';
-import Output from 'component/KeepAccounts/components/Output';
-import Tags from 'component/KeepAccounts/components/Tags';
-import PopUpInput from 'component/PopUp/PopUpInput';
-import SelectInfo from 'component/KeepAccounts/components/SelectInfo';
-import OpenNotePanel from 'component/KeepAccounts/components/OpenNotePanel';
-import PopUp from 'component/PopUp/popUpBoxComponent/popUpRootComponent/PopUp';
-import styled from 'styled-components';
-import Context from 'contexts/context';
+import React, {
+  FC,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import "style/index.scss";
+import Close from "component/KeepAccounts/components/Close";
+import Pad from "component/KeepAccounts/components/Pad";
+import Output from "component/KeepAccounts/components/Output";
+import CategoryPicker from "component/KeepAccounts/components/CategoryPicker";
+import PopUpInput from "component/PopUp/PopUpInput";
+import SelectInfo from "component/KeepAccounts/components/SelectInfo";
+import OpenNotePanel from "component/KeepAccounts/components/OpenNotePanel";
+import PopUp from "component/PopUp/popUpBoxComponent/popUpRootComponent/PopUp";
+import styled from "styled-components";
+import Context from "contexts/context";
+import { BaseCategory } from "lib/types";
 
 const Options = styled.div`
   padding: 16px 16px 0 16px;
 `;
+
 type Props = {
-  id?: number
-  defaultRecord?: RecordItem
-  isVisible: (value: boolean) => void
-  ensure: (record: RecordItem, id?: number) => void
-  show: boolean
-}
-let recordData: RecordItem = {
+  id?: number;
+  defaultRecord?: RecordItem;
+  isVisible: (value: boolean) => void;
+  ensure: (record: RecordItem, id?: number) => void;
+  show: boolean;
+};
+
+const emptyRecord: RecordItem = {
   id: 0,
-  category: '-',
-  tagIndex: 1,
+  category: "-",
+  base: "衣",
+  exploreId: "",
+  incomeTagId: "",
   amount: 0,
-  note: '',
-  createAt: ''
+  note: "",
+  createAt: "",
+  ledgerId: "",
 };
 
 const KeepAccounts: FC<Props> = memo((props) => {
-  const {deleteTag, updateTag, findTagUseId, createTags} = useContext(Context);
-  const {show, ensure, isVisible, defaultRecord, id} = props;
+  const { incomeTags, currentLedgerId } = useContext(Context);
+  const { show, ensure, isVisible, defaultRecord, id } = props;
   const [visibleRemark, setVisibleRemark] = useState(false);
-  const [visibleAddTag, setVisibleAddTag] = useState(false);
-  const [updateTagId, setUpdateTagId] = useState(-1);
-  const [record, setRecord] = useState<RecordItem>(recordData);
+  const [record, setRecord] = useState<RecordItem>(emptyRecord);
   const [visibleThis, setVisibleThis] = useState(false);
-  const [output, setOutput] = useState<string>('');
+  const [output, setOutput] = useState<string>("");
+  const [amountSeed, setAmountSeed] = useState("0");
+  const [panelKey, setPanelKey] = useState(0);
 
-  const onChange = useCallback((value: Partial<typeof record>) => {
-    setRecord({
-      ...record,
-      ...value
-    });
-  }, [record]);
+  const onChange = useCallback((value: Partial<RecordItem>) => {
+    setRecord((prev) => ({
+      ...prev,
+      ...value,
+    }));
+  }, []);
 
   const onSubmit = () => {
+    if (record.category === "-") {
+      if (!record.base && !record.exploreId) {
+        window.alert("请选择衣食住行，或选择一个探索子标签");
+        return;
+      }
+    } else if (!record.incomeTagId) {
+      window.alert("请选择收入类型");
+      return;
+    }
+
+    const payload: RecordItem = {
+      ...record,
+      ledgerId: record.ledgerId || currentLedgerId,
+      base: record.category === "-" ? record.base : "",
+      exploreId: record.category === "-" ? record.exploreId : "",
+      incomeTagId: record.category === "+" ? record.incomeTagId : "",
+    };
+
     if (id) {
-      ensure(record, id);
+      ensure(payload, id);
     } else {
-      ensure(record);
-      setOutput('clear');
+      ensure(payload);
+      setOutput("clear");
+      setRecord({
+        ...emptyRecord,
+        base: "衣",
+        incomeTagId: incomeTags[0]?.id || "",
+        ledgerId: currentLedgerId,
+      });
     }
     isVisible(false);
   };
@@ -62,52 +99,101 @@ const KeepAccounts: FC<Props> = memo((props) => {
   }, [show]);
 
   useEffect(() => {
-    if (defaultRecord)
-      setRecord(defaultRecord);
-  }, [defaultRecord]);
+    if (!show) return;
+    setOutput("");
+    if (defaultRecord) {
+      setRecord({ ...defaultRecord });
+      setAmountSeed(String(defaultRecord.amount));
+    } else {
+      setRecord({
+        ...emptyRecord,
+        base: "衣",
+        incomeTagId: incomeTags[0]?.id || "",
+        ledgerId: currentLedgerId,
+      });
+      setAmountSeed("0");
+    }
+    setPanelKey((key) => key + 1);
+    // 仅在打开记账面板时初始化；备注弹层不再关闭本面板，避免金额/备注被清掉
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show]);
 
   return (
     <>
-      <PopUp show={visibleThis} isVisible={(value: boolean) => {isVisible(value);}}>
+      <PopUp
+        show={visibleThis}
+        isVisible={(value: boolean) => {
+          isVisible(value);
+        }}
+      >
         <Options>
-          <Close onClick={() => isVisible(false)}/>
+          <Close onClick={() => isVisible(false)} />
           <SelectInfo
             category={record.category}
             defaultDate={record.createAt}
-            onChangeCategory={(value: Category) => onChange({category: value})}
-            onChangeDate={(value: string) => {onChange({createAt: value});}}
+            onChangeCategory={(value: Category) => {
+              if (value === "+") {
+                onChange({
+                  category: value,
+                  base: "",
+                  exploreId: "",
+                  incomeTagId: incomeTags[0]?.id || "",
+                });
+              } else {
+                onChange({
+                  category: value,
+                  base: "衣",
+                  exploreId: "",
+                  incomeTagId: "",
+                });
+              }
+            }}
+            onChangeDate={(value: string) => {
+              onChange({ createAt: value });
+            }}
           />
           <Output
-            defaultValue={record.amount.toString()}
+            key={panelKey}
+            defaultValue={amountSeed}
             onSubmit={onSubmit}
             onChange={(value: number) => {
-              setOutput('');
-              onChange({amount: value});
+              setOutput("");
+              onChange({ amount: value });
             }}
-            value={output}/>
-          <Tags
-            onRemoveTag={(id: number) => {deleteTag(id);}}
-            value={record.category}
-            onClick={(id: number | undefined) => {
-              props.isVisible(false);
-              id ? setUpdateTagId(id) : setVisibleAddTag(true);
-            }}
-            index={record.tagIndex}
-            className={record.category === '+' ? 'special' : 'base'}
-            onChange={(value: number) => onChange({tagIndex: value})}
+            value={output}
+          />
+          <CategoryPicker
+            category={record.category}
+            base={record.base}
+            exploreId={record.exploreId}
+            incomeTagId={record.incomeTagId}
+            onChange={(value) =>
+              onChange({
+                base: (value.base as BaseCategory | undefined) ?? record.base,
+                exploreId: value.exploreId ?? record.exploreId,
+                incomeTagId: value.incomeTagId ?? record.incomeTagId,
+              })
+            }
           />
 
           <OpenNotePanel
             onClick={() => {
-              props.isVisible(false);
               setVisibleRemark(true);
             }}
-          >{record.note ? <><span>修改</span>：{record.note}</> : <span>添加备注</span>}</OpenNotePanel>
+          >
+            {record.note ? (
+              <>
+                <span>修改</span>：{record.note}
+              </>
+            ) : (
+              <span>添加备注</span>
+            )}
+          </OpenNotePanel>
         </Options>
 
         <Pad
           value={record.amount}
-          className={record.category === '+' ? 'special' : 'base'}
+          className={record.category === "+" ? "special" : "base"}
           category={record.category}
           onChange={(value: string) => setOutput(value)}
         />
@@ -115,59 +201,20 @@ const KeepAccounts: FC<Props> = memo((props) => {
 
       <PopUpInput
         isVisible={(value: boolean) => {
-          if (!value) {
-            props.isVisible(true);
-          }
           setVisibleRemark(value);
         }}
         close={() => {
           setVisibleRemark(false);
-          props.isVisible(true);
         }}
         show={visibleRemark}
-        placeholder='请输入备注内容'
-        title='请添加备注'
+        placeholder="请输入备注内容"
+        title="请添加备注"
         maxLen={30}
-        onChange={(value) => onChange({note: value})}
+        onChange={(value) => onChange({ note: value })}
         value={record.note}
-      />
-      <PopUpInput
-        isVisible={(value: boolean) => {
-          setVisibleAddTag(value);
-          if (!value) {
-            props.isVisible(true);
-          }
-        }}
-        show={visibleAddTag}
-        title='请填写类别名'
-        placeholder='不能重复添加类型名'
-        maxLen={4}
-        onChange={(value) => {createTags(value, record.category);}}
-        close={() => {
-          setVisibleAddTag(false);
-          props.isVisible(true);
-        }}
-        value=''
-      />
-      <PopUpInput
-        isVisible={(value: boolean) => {
-          if (!value) {
-            setUpdateTagId(-1);
-            props.isVisible(true);
-          }
-        }}
-        show={updateTagId > 0}
-        title='请填写类别名'
-        placeholder='不能重复添加类型名'
-        maxLen={4}
-        onChange={(value) => {updateTag(updateTagId, value);}}
-        close={() => {
-          setUpdateTagId(-1);
-          props.isVisible(true);
-        }}
-        value={findTagUseId(updateTagId)?.text || ""}
       />
     </>
   );
 });
+
 export default KeepAccounts;

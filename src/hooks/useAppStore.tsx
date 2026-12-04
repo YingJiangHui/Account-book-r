@@ -1,0 +1,310 @@
+import {useCallback, useEffect, useMemo, useState} from 'react';
+import dayjs from 'dayjs';
+import {
+  getData,
+  nextId,
+  saveData,
+  snapshotExport,
+  validateImport,
+  replaceAllData,
+} from 'lib/db';
+import {
+  AppData,
+  BASE_OPTIONS,
+  BaseCategory,
+  ExploreTag,
+  IncomeTag,
+  Ledger,
+  MAIN_LEDGER_ID,
+  RecordItem,
+  ThemeKey,
+} from 'lib/types';
+import {applyThemeKey} from 'lib/themeTokens';
+import useUpdate from './useUpdate';
+
+type CategoryRecords = {'+': RecordItem[]; '-': RecordItem[]};
+type Options = 'tag' | 'day' | 'month' | 'base' | 'explore';
+
+const dateMap: {[key: string]: string} = {
+  day: 'YYYY年MM月DD日',
+  month: 'YYYY年MM月',
+  year: 'YYYY年',
+};
+
+function sortRecord(rs: RecordItem[]) {
+  return [...rs].sort((a, b) => (a.createAt > b.createAt ? -1 : 1));
+}
+
+export type AppStore = {
+  ready: boolean;
+  records: RecordItem[];
+  allRecords: RecordItem[];
+  exploreTags: ExploreTag[];
+  incomeTags: IncomeTag[];
+  ledgers: Ledger[];
+  currentLedgerId: string;
+  currentLedger: Ledger;
+  setCurrentLedgerId: (id: string) => void;
+  createRecord: (record: Omit<RecordItem, 'id' | 'ledgerId'> & Partial<Pick<RecordItem, 'ledgerId'>>) => void;
+  deleteRecord: (id: number) => void;
+  updateRecord: (id: number, record: Partial<RecordItem>) => void;
+  findRecord: (id: number) => RecordItem | undefined;
+  getAmount: (rs: RecordItem[]) => number;
+  filterDateRecord: (rs: RecordItem[], date: string, type: 'day' | 'month' | 'year' | 'all') => RecordItem[];
+  filterLedgerRecord: (rs: RecordItem[], ledgerId: string) => RecordItem[];
+  categoryRecords: (rs: RecordItem[]) => CategoryRecords;
+  categoryComputerAmount: (rs: RecordItem[], type: Options) => {[key: string]: number};
+  computerAmount: (rs: RecordItem[], type: Options) => CategoryRecordAmount;
+  createExploreTag: (text: string) => ExploreTag;
+  createIncomeTag: (text: string) => IncomeTag;
+  deleteExploreTag: (id: string) => void;
+  updateExploreTag: (id: string, text: string) => void;
+  findExploreTag: (id: string) => ExploreTag | undefined;
+  findIncomeTag: (id: string) => IncomeTag | undefined;
+  recordLabel: (record: RecordItem) => string;
+  createLedger: (name: string, themeKey: ThemeKey) => Ledger;
+  updateLedger: (id: string, patch: Partial<Pick<Ledger, 'name' | 'themeKey' | 'archived'>>) => void;
+  archiveLedger: (id: string) => void;
+  restoreLedger: (id: string) => void;
+  exportData: () => AppData;
+  importData: (raw: unknown) => Promise<void>;
+  baseOptions: typeof BASE_OPTIONS;
+};
+
+const useAppStore = (): AppStore => {
+  const [ready, setReady] = useState(true);
+  const [tick, setTick] = useState(0);
+  const data = getData();
+  const [records, setRecords] = useState<RecordItem[]>(() => sortRecord(data.records));
+  const [exploreTags, setExploreTags] = useState<ExploreTag[]>(() => data.exploreTags.map((t) => ({...t})));
+  const [incomeTags, setIncomeTags] = useState<IncomeTag[]>(() => data.incomeTags.map((t) => ({...t})));
+  const [ledgers, setLedgers] = useState<Ledger[]>(() => data.ledgers.map((l) => ({...l})));
+  const [currentLedgerId, setCurrentLedgerIdState] = useState(data.meta.currentLedgerId || MAIN_LEDGER_ID);
+
+  const persistAll = useCallback(async () => {
+    const latest = getData();
+    latest.records = records;
+    latest.exploreTags = exploreTags;
+    latest.incomeTags = incomeTags;
+    latest.ledgers = ledgers;
+    latest.meta.currentLedgerId = currentLedgerId;
+    await saveData(latest);
+  }, [records, exploreTags, incomeTags, ledgers, currentLedgerId]);
+
+  useUpdate(() => {
+    void persistAll();
+  }, [records, exploreTags, incomeTags, ledgers, currentLedgerId, tick]);
+
+  useEffect(() => {
+    const ledger = ledgers.find((l) => l.id === currentLedgerId) || ledgers[0];
+    if (ledger) applyThemeKey(ledger.themeKey);
+  }, [currentLedgerId, ledgers]);
+
+  const currentLedger = useMemo(() => {
+    return ledgers.find((l) => l.id === currentLedgerId) || ledgers.find((l) => l.id === MAIN_LEDGER_ID) || ledgers[0];
+  }, [ledgers, currentLedgerId]);
+
+  const ledgerRecords = useMemo(
+    () => records.filter((r) => r.ledgerId === currentLedgerId),
+    [records, currentLedgerId]
+  );
+
+  const setCurrentLedgerId = (id: string) => {
+    setCurrentLedgerIdState(id);
+  };
+
+  const createRecord: AppStore['createRecord'] = (record) => {
+    const id = nextId('recordMaxId');
+    const createAt = record.createAt || dayjs(new Date()).format('YYYY-MM-DDTHH:mm:ss');
+    const next: RecordItem = {
+      id,
+      category: record.category,
+      base: record.base || '',
+      exploreId: record.exploreId || '',
+      incomeTagId: record.incomeTagId || '',
+      amount: record.amount,
+      note: record.note || '',
+      createAt,
+      ledgerId: record.ledgerId || currentLedgerId,
+    };
+    setRecords((rs) => sortRecord([...rs, next]));
+  };
+
+  const deleteRecord = (id: number) => {
+    setRecords((rs) => rs.filter((r) => r.id !== id));
+  };
+
+  const updateRecord = (id: number, patch: Partial<RecordItem>) => {
+    setRecords((rs) =>
+      sortRecord(
+        rs.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                ...patch,
+                id,
+              }
+            : r
+        )
+      )
+    );
+  };
+
+  const findRecord = (id: number) => records.find((r) => r.id === id);
+
+  const getAmount = (rs: RecordItem[]) => rs.reduce((sum, r) => sum + r.amount, 0);
+
+  const categoryRecords = (rs: RecordItem[]): CategoryRecords =>
+    rs.reduce(
+      (obj: CategoryRecords, item) => ({
+        '+': obj['+'].concat(item.category === '+' ? [item] : []),
+        '-': obj['-'].concat(item.category === '-' ? [item] : []),
+      }),
+      {'+': [], '-': []}
+    );
+
+  const categoryComputerAmount = (rs: RecordItem[], type: Options) =>
+    rs.reduce((obj: {[key: string]: number}, r) => {
+      let key = '';
+      if (type === 'tag') {
+        key =
+          r.category === '+'
+            ? r.incomeTagId || '其他'
+            : [r.base, r.exploreId].filter(Boolean).join('+') || '未分类';
+      } else if (type === 'base') {
+        key = r.base || '探索';
+      } else if (type === 'explore') {
+        key = r.exploreId || '无';
+      } else {
+        key = dayjs(r.createAt).format(dateMap[type]);
+      }
+      return {...obj, [key]: key in obj ? obj[key] + r.amount : r.amount};
+    }, {});
+
+  const computerAmount = (rs: RecordItem[], type: Options): CategoryRecordAmount => {
+    const {'+': a, '-': b} = categoryRecords(rs);
+    return {
+      '+': categoryComputerAmount(a, type),
+      '-': categoryComputerAmount(b, type),
+    };
+  };
+
+  const filterDateRecord = (rs: RecordItem[], date: string, type: 'day' | 'month' | 'year' | 'all') => {
+    if (type === 'all' || date === '全部' || date === '全年') return rs;
+    const fmt = dateMap[type];
+    return rs.filter((r) => dayjs(r.createAt).format(fmt) === date);
+  };
+
+  const filterLedgerRecord = (rs: RecordItem[], ledgerId: string) =>
+    rs.filter((r) => r.ledgerId === ledgerId);
+
+  const createExploreTag = (text: string) => {
+    const id = `explore-${nextId('exploreTagMaxId')}`;
+    const tag = {id, text};
+    setExploreTags((ts) => [...ts, tag]);
+    return tag;
+  };
+
+  const createIncomeTag = (text: string) => {
+    const id = `income-${nextId('incomeTagMaxId')}`;
+    const tag = {id, text};
+    setIncomeTags((ts) => [...ts, tag]);
+    return tag;
+  };
+
+  const deleteExploreTag = (id: string) => {
+    setExploreTags((ts) => ts.filter((t) => t.id !== id));
+  };
+
+  const updateExploreTag = (id: string, text: string) => {
+    setExploreTags((ts) => ts.map((t) => (t.id === id ? {...t, text} : t)));
+  };
+
+  const findExploreTag = (id: string) => exploreTags.find((t) => t.id === id);
+  const findIncomeTag = (id: string) => incomeTags.find((t) => t.id === id);
+
+  const recordLabel = (record: RecordItem) => {
+    if (record.category === '+') {
+      return findIncomeTag(record.incomeTagId)?.text || '收入';
+    }
+    const parts: string[] = [];
+    if (record.base) parts.push(record.base);
+    if (record.exploreId) {
+      parts.push(findExploreTag(record.exploreId)?.text || '探索');
+    }
+    return parts.join(' · ') || '未分类';
+  };
+
+  const createLedger = (name: string, themeKey: ThemeKey) => {
+    const id = `ledger-${nextId('ledgerMaxId')}`;
+    const ledger: Ledger = {id, name, themeKey, archived: false};
+    setLedgers((ls) => [...ls, ledger]);
+    setCurrentLedgerIdState(id);
+    return ledger;
+  };
+
+  const updateLedger = (id: string, patch: Partial<Pick<Ledger, 'name' | 'themeKey' | 'archived'>>) => {
+    setLedgers((ls) => ls.map((l) => (l.id === id ? {...l, ...patch} : l)));
+  };
+
+  const archiveLedger = (id: string) => {
+    if (id === MAIN_LEDGER_ID) return;
+    setLedgers((ls) => ls.map((l) => (l.id === id ? {...l, archived: true} : l)));
+    if (currentLedgerId === id) setCurrentLedgerIdState(MAIN_LEDGER_ID);
+  };
+
+  const restoreLedger = (id: string) => {
+    setLedgers((ls) => ls.map((l) => (l.id === id ? {...l, archived: false} : l)));
+  };
+
+  const exportData = () => snapshotExport();
+
+  const importData = async (raw: unknown) => {
+    const next = validateImport(raw);
+    await replaceAllData(next);
+    setRecords(sortRecord(next.records));
+    setExploreTags(next.exploreTags.map((t) => ({...t})));
+    setIncomeTags(next.incomeTags.map((t) => ({...t})));
+    setLedgers(next.ledgers.map((l) => ({...l})));
+    setCurrentLedgerIdState(next.meta.currentLedgerId || MAIN_LEDGER_ID);
+    setTick((n) => n + 1);
+  };
+
+  return {
+    ready,
+    records: ledgerRecords,
+    allRecords: records,
+    exploreTags,
+    incomeTags,
+    ledgers,
+    currentLedgerId,
+    currentLedger,
+    setCurrentLedgerId,
+    createRecord,
+    deleteRecord,
+    updateRecord,
+    findRecord,
+    getAmount,
+    filterDateRecord,
+    filterLedgerRecord,
+    categoryRecords,
+    categoryComputerAmount,
+    computerAmount,
+    createExploreTag,
+    createIncomeTag,
+    deleteExploreTag,
+    updateExploreTag,
+    findExploreTag,
+    findIncomeTag,
+    recordLabel,
+    createLedger,
+    updateLedger,
+    archiveLedger,
+    restoreLedger,
+    exportData,
+    importData,
+    baseOptions: BASE_OPTIONS,
+  };
+};
+
+export default useAppStore;

@@ -1,19 +1,47 @@
-type Category ='-'|'+'
+type Category = '-' | '+';
 
-type TagItem = {
-  id:number,
-  icon: string,
-  text: string,
-  category:Category
-}
+type BaseCategory = '衣' | '食' | '住' | '行' | '';
+
+type ThemeKey = 'gold' | 'tao' | 'song' | 'mo';
+
+type ExploreTag = {
+  id: string;
+  text: string;
+};
+
+type IncomeTag = {
+  id: string;
+  text: string;
+};
+
+type Ledger = {
+  id: string;
+  name: string;
+  themeKey: ThemeKey;
+  archived: boolean;
+};
 
 type RecordItem = {
-  id:number,
-  category: Category,
-  tagIndex: number,
-  amount: number,
-  note: string
-  createAt: string
-}
+  id: number;
+  category: Category;
+  base: BaseCategory;
+  exploreId: string;
+  incomeTagId: string;
+  amount: number;
+  note: string;
+  createAt: string;
+  ledgerId: string;
+};
 
-type CategoryRecordAmount={'+':{[key:string]:number},'-':{[key:string]:number}}
+/** @deprecated 兼容旧组件引用，新代码用 ExploreTag / IncomeTag */
+type TagItem = {
+  id: number;
+  icon: string;
+  text: string;
+  category: Category;
+};
+
+type CategoryRecordAmount = {
+  '+': {[key: string]: number};
+  '-': {[key: string]: number};
+};

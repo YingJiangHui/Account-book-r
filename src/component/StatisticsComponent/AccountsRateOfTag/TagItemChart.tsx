@@ -1,10 +1,9 @@
-import React, {FC, useContext, useEffect, useState} from 'react';
-import styled from 'styled-components';
-import Icon from '../../common/Icon';
-import theme from '../../../theme';
-import cs from 'classnames';
-import monetaryUnit from '../../../lib/monetaryUnitFormat';
-import Context from 'contexts/context'
+import React, { FC, useEffect, useState } from "react";
+import styled from "styled-components";
+import theme from "../../../theme";
+import cs from "classnames";
+import monetaryUnit from "../../../lib/monetaryUnitFormat";
+
 const Wrapper = styled.div`
   background: #ffffff;
   display: flex;
@@ -12,17 +11,19 @@ const Wrapper = styled.div`
   justify-content: space-between;
 `;
 const ProgressBar = styled.div`
-    flex-grow: 1;
-    background: #e5e5e5;
-    border-radius: 2.5px;
-    height: 5px;
-  >p{
-  transition: .5s;
-    width:0%;
+  flex-grow: 1;
+  min-width: 0;
+  margin-left: 2px;
+  background: #e5e5e5;
+  border-radius: 2.5px;
+  height: 5px;
+  > p {
+    transition: 0.5s;
+    width: 0%;
     border-radius: 2.5px;
     height: 100%;
     background: ${theme.themeColor};
-    &.special{
+    &.special {
       background: ${theme.special.themeColor};
     }
   }
@@ -31,22 +32,19 @@ const Label = styled.div`
   display: flex;
   align-items: center;
   min-width: 110px;
-  
-  >span{
+
+  > span {
     font-size: 14px;
   }
-  >.icon{
-    transition: .3s;
+  > .dot {
+    width: 10px;
+    height: 10px;
     border-radius: 50%;
-    fill:#fff;
-    width: 32px;
-    height: 32px;
-    padding: 5.5px;
     margin-right: 8px;
-      &.base{
+    &.base {
       background: ${theme.themeColor};
-      }
-      &.special{
+    }
+    &.special {
       background: ${theme.special.themeColor};
     }
   }
@@ -55,53 +53,52 @@ const Grow = styled.div`
   display: flex;
   align-items: center;
   flex-grow: 1;
-`
+`;
 const Amount = styled.div`
   text-align: end;
   width: 82px;
 `;
 const Rate = styled.span`
-  width: 48px;
-  margin-right: 10px;
+  min-width: 68px;
+  margin-right: 16px;
+  flex-shrink: 0;
   font-size: 14px;
+  text-align: right;
   color: ${theme.tingeFontColor};
 `;
 
 type Props = {
-  index: string
-  value: number,
-  totalAmount: { '+': number, '-': number },
-}
+  index: string;
+  value: number;
+  totalAmount: { "+": number; "-": number };
+  category: Category;
+};
 
-const TagItemChart: FC<Props> = ({value, totalAmount, index}) => {
-  const indexTag = parseInt(index);
-  const {findTagUseId} = useContext(Context);
-  const [rate, setRate] = useState('');
-  const [tag, setTag] = useState<TagItem>({} as TagItem);
-  const tmpTag = findTagUseId(indexTag);
+const TagItemChart: FC<Props> = ({ value, totalAmount, index, category }) => {
+  const [rate, setRate] = useState("");
 
   useEffect(() => {
-    if (tmpTag) {
-      setTag(tmpTag);
-      let rate = (value / totalAmount[tmpTag.category] * 100).toFixed(2).toString() + '%'
-      setRate(rate);
-    }
-  }, [tmpTag,totalAmount,value]);
+    const total = totalAmount[category] || 0;
+    const next = total > 0 ? ((value / total) * 100).toFixed(2) + "%" : "0%";
+    setRate(next);
+  }, [totalAmount, value, category]);
+
   return (
     <Wrapper>
       <Label>
-        <Icon className={cs(tag.category === '+' ? 'special' : 'base')} name={tag.icon}/>
-        <span>{tag.text}</span>
+        <span className={cs("dot", category === "+" ? "special" : "base")} />
+        <span>{index}</span>
       </Label>
       <Grow>
-      <Rate>{rate}</Rate>
-      <ProgressBar>
-        <p className={cs(tag.category === '+' ? 'special' : 'base')} style={{width: rate}}></p>
-      </ProgressBar>
+        <Rate>{rate}</Rate>
+        <ProgressBar>
+          <p
+            className={cs(category === "+" ? "special" : "base")}
+            style={{ width: rate }}
+          />
+        </ProgressBar>
       </Grow>
-      <Amount>
-        {monetaryUnit(value,true)}
-      </Amount>
+      <Amount>{monetaryUnit(value, true)}</Amount>
     </Wrapper>
   );
 };

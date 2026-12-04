@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --primary: #c9a227;
+  --primary-soft: rgba(201, 162, 39, 0.16);
+  --primary-deep: #9a7b1a;
+  --background: #faf7f0;
+  --foreground: #1f1a14;
+  --muted: #8a8174;
+  --card: #ffffff;
+  --border: #e8e0d2;
+  --ring: #c9a227;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei',
+    system-ui, -apple-system, sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+}
+
+* {
+  box-sizing: border-box;
+}

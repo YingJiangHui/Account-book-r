@@ -1,8 +1,6 @@
 import {createContext} from 'react';
-import {RecordAction} from '../hooks/useRecords';
-import {TagAction} from '../hooks/useTags';
-type ContextAction = TagAction & RecordAction
+import {AppStore} from 'hooks/useAppStore';
 
-const Context = createContext<ContextAction>({} as ContextAction)
+const Context = createContext<AppStore>({} as AppStore);
 
-export default Context
+export default Context;

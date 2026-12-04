@@ -1,27 +1,26 @@
 import {FC, memo} from 'react';
 import React from 'react';
-import styled from 'styled-components';
+import {cn} from 'lib/utils';
 
-const Wrapper = styled.section`
-margin-top: 20px;
-margin-bottom: 20px;
+type Props = {
+  onClick: () => void;
+  children?: React.ReactNode;
+};
 
-  button{
-      background: transparent;
-      border: none;
-  >span{
-      color: #4c5d7f;
-    }
-  }
-`;
-type Props={
-  onClick:()=>void
-}
-const OpenNotePanel: FC<Props> =memo( (props) => {
+const OpenNotePanel: FC<Props> = memo((props) => {
   return (
-    <Wrapper>
-      <button onClick={props.onClick}>{props.children}</button>
-    </Wrapper>
+    <section className="mt-5 mb-3">
+      <button
+        type="button"
+        onClick={props.onClick}
+        className={cn(
+          'flex w-full items-center rounded-xl bg-[#f7f4ec] px-3 py-3 text-left text-sm text-[#6b7280]'
+        )}
+      >
+        {props.children}
+      </button>
+    </section>
   );
 });
+
 export default OpenNotePanel;

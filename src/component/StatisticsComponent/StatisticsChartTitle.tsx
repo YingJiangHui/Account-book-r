@@ -8,6 +8,7 @@ const Wrapper = styled.div`
 type Props = {
   value:Category
   onChange:(value:Category)=>void
+  children?: React.ReactNode
 }
 const StatisticsChartTitle:FC<Props> = ({value,onChange,children})=>{
   const [category,setCategory] = useState<Category>('-')

@@ -12,18 +12,14 @@ const Main = styled.main`
   flex-grow: 1;
   overflow: auto;
 `;
-const Layout:FC =memo((props)=>{
-
-  return(
-
+const Layout: FC<{children?: React.ReactNode}> = memo((props) => {
+  return (
     <Wrapper>
-      <Header showBackBtn={true}/>
-      <Main>
-          {props.children}
-      </Main>
+      <Header showBackBtn={true} />
+      <Main>{props.children}</Main>
       <Nav />
     </Wrapper>
-  )
-})
+  );
+});
 
 export default Layout

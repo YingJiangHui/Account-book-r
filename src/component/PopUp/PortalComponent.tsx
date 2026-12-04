@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom';
 import styled from 'styled-components';
 const Wrapper = styled.div`
 `
-type Props = {}
+type Props = {children?: React.ReactNode}
 const PortalComponent: FC<Props> = memo(({children}) => {
   const  root= document.querySelector('body') as HTMLBodyElement
   ;

@@ -1,50 +1,36 @@
 import React from 'react';
-import { NavLink} from 'react-router-dom';
+import {NavLink} from 'react-router-dom';
 import styled from 'styled-components';
-import Icon from './Icon';
-import theme from 'theme'
-/*icons*/
+import {BarChart3, List, UserRound} from 'components/icons';
+import theme from 'theme';
 
 const NavStyle = styled.nav`
   background: #fff;
-  border-top: 1px solid rgba(0,0,0,0.1);
-  box-shadow: 0 0 3px rgba(0,0,0,0.1);
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.06);
   height: 68px;
   font-size: 14px;
-  >ul{
+  > ul {
     height: inherit;
     display: flex;
     justify-content: center;
-    >li{
-
+    > li {
       height: inherit;
       text-align: center;
-      //width: 33.333%;
       flex: 1;
-      >a{
+      > a {
         display: flex;
-        flex-direction: column;        
+        flex-direction: column;
         height: inherit;
         justify-content: center;
         align-items: center;
-        >span{
-          margin-top: 7px;
+        color: #8a8174;
+        > span {
+          margin-top: 6px;
           display: inline-block;
         }
-        >svg{
-          width: 24px;
-          height: 24px;
-        }
-        &.selected{
+        &.selected {
           color: ${theme.themeColor};
-          >span{
-            
-          }
-          >svg{
-            fill:${theme.themeColor};
-            width: 24px;
-            height: 24px;
-          }
         }
       }
     }
@@ -52,28 +38,27 @@ const NavStyle = styled.nav`
 `;
 
 const Nav = () => {
-
   return (
     <NavStyle>
       <ul>
         <li>
-          <NavLink to="/detail" activeClassName='selected'>
-            <Icon name="detail"/>
+          <NavLink to="/detail" activeClassName="selected">
+            <List className="h-5 w-5" />
             <span>明细</span>
           </NavLink>
         </li>
         <li>
-          <NavLink to="/statistics" activeClassName='selected'>
-            <Icon name="statistics"/>
+          <NavLink to="/statistics" activeClassName="selected">
+            <BarChart3 className="h-5 w-5" />
             <span>统计</span>
           </NavLink>
         </li>
-        {/*<li>*/}
-          {/*<NavLink to="/setting" activeClassName='selected'>*/}
-            {/*<Icon name="setting"/>*/}
-            {/*<span>设置</span>*/}
-          {/*</NavLink>*/}
-        {/*</li>*/}
+        <li>
+          <NavLink to="/mine" activeClassName="selected">
+            <UserRound className="h-5 w-5" />
+            <span>我的</span>
+          </NavLink>
+        </li>
       </ul>
     </NavStyle>
   );

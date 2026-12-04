@@ -1,84 +1,159 @@
 import React, {FC, memo, useContext, useEffect, useState} from 'react';
 import Layout from '../component/common/Layout';
-import {useParams, useHistory} from "react-router-dom";
-import Icon from '../component/common/Icon';
+import {useHistory, useParams} from 'react-router-dom';
 import dayjs from 'dayjs';
 import KeepAccounts from 'component/KeepAccounts/KeepAccounts';
 import Tooltip from 'component/PopUp/Tooltip';
 import {Amount, Control, Info, TagIcon, View, Wrapper} from '../component/ComponentRecordItem/style';
-import cn from 'classnames';
 import AlertSelectBox from '../component/PopUp/alertSelectBox/AlertSelectBox';
-
-import Context from 'contexts/context'
-
+import Context from 'contexts/context';
+import {Button} from 'components/ui/button';
+import {Dialog, DialogContent, DialogHeader, DialogTitle} from 'components/ui/dialog';
+import {themePresets} from 'lib/themeTokens';
+import {cn} from 'lib/utils';
 
 const RecordsItem: FC = memo(() => {
-  const {findRecord, deleteRecord,findTagUseId,updateRecord}=useContext(Context)
-  let {id} = useParams();
-  id = parseInt(id);
-  const recordItem = findRecord(parseInt(id));
-  const [record, setRecord] = useState<RecordItem>(recordItem as RecordItem);
-  const [tag, setTag] = useState<TagItem>({} as TagItem);
+  const {findRecord, deleteRecord, updateRecord, recordLabel, ledgers} = useContext(Context);
+  const params = useParams<{id: string}>();
+  const id = parseInt(params.id, 10);
+  const recordItem = findRecord(id);
+  const [record, setRecord] = useState<RecordItem | undefined>(recordItem);
   const [visibleAlert, setVisibleAlert] = useState(false);
-  useEffect(() => {
-    if (recordItem) {
-      setRecord(recordItem);
-      setTag(findTagUseId(recordItem.tagIndex)!);
-    }
-  }, [recordItem,findTagUseId]);
   const [visibleTip, setVisibleTip] = useState(false);
   const [visibleAccounts, setVisibleAccounts] = useState(false);
+  const [ledgerOpen, setLedgerOpen] = useState(false);
   const history = useHistory();
   const [tipText, setTipText] = useState('');
+
+  useEffect(() => {
+    if (recordItem) {
+      setRecord({...recordItem});
+    }
+  }, [recordItem]);
+
+  if (!record) {
+    return (
+      <Layout>
+        <div className="p-6 text-sm text-muted">记录不存在</div>
+      </Layout>
+    );
+  }
+
+  const ledger = ledgers.find((l) => l.id === record.ledgerId);
+
   return (
     <>
       <Layout>
         <Wrapper>
           <View>
             <TagIcon>
-              <Icon className={cn(record?.category === '+' ? 'special' : '')} name={tag?.icon}/><span>{tag?.text}</span>
+              <span className="rounded-full bg-primary-soft px-3 py-1 text-sm text-primary-deep">
+                {recordLabel(record)}
+              </span>
             </TagIcon>
             <Amount>
-              {(record?.category === "+" ? '+' : '-')}{record?.amount}
+              {record.category === '+' ? '+' : '-'}
+              {record.amount}
             </Amount>
             <Info>
-              <li><span>记录时间</span>{dayjs(record?.createAt).format('YYYY年MM月DD日 HH:mm')}</li>
-              <li><span>备注</span>{record?.note}</li>
+              <li>
+                <span>记录时间</span>
+                {dayjs(record.createAt).format('YYYY年MM月DD日 HH:mm')}
+              </li>
+              <li>
+                <span>所属账本</span>
+                <button
+                  type="button"
+                  className="border-0 bg-transparent p-0 text-primary underline-offset-2 hover:underline"
+                  onClick={() => setLedgerOpen(true)}
+                >
+                  {ledger?.name || '账簿'}
+                </button>
+              </li>
+              <li>
+                <span>备注</span>
+                {record.note || '无'}
+              </li>
             </Info>
           </View>
           <Control>
-            <button onClick={() => setVisibleAlert(true)}>删除</button>
-            <button onClick={() => setVisibleAccounts(true)}>编辑</button>
+            <button type="button" onClick={() => setVisibleAlert(true)}>
+              删除
+            </button>
+            <button type="button" onClick={() => setVisibleAccounts(true)}>
+              编辑
+            </button>
           </Control>
         </Wrapper>
       </Layout>
-      <Tooltip onChange={(value: boolean) => setVisibleTip(value)} value={tipText} inProp={visibleTip}/>
+      <Tooltip onChange={(value: boolean) => setVisibleTip(value)} value={tipText} inProp={visibleTip} />
 
-        <AlertSelectBox
-          value='删除后无法恢复，是否删除'
-          show={visibleAlert}
-          ensure={() => {
-            setTipText('删一笔');
-            setVisibleTip(true);
-            deleteRecord(id);
-            setVisibleAlert(false);
-            setTimeout(()=>{
-              history.goBack();
-            },500)
-          }} cancel={() => {setVisibleAlert(false);}}/>
+      <AlertSelectBox
+        value="删除后无法恢复，是否删除"
+        show={visibleAlert}
+        ensure={() => {
+          setTipText('删一笔');
+          setVisibleTip(true);
+          deleteRecord(id);
+          setVisibleAlert(false);
+          setTimeout(() => {
+            history.goBack();
+          }, 500);
+        }}
+        cancel={() => {
+          setVisibleAlert(false);
+        }}
+      />
 
       <KeepAccounts
         id={id}
         defaultRecord={record}
-        ensure={(record: RecordItem, id?) => {
-          if (id)
-            updateRecord(id, record);
+        ensure={(next, nextId) => {
+          if (nextId) updateRecord(nextId, next);
           setTipText('改一笔');
           setVisibleTip(true);
         }}
-        isVisible={(value: boolean) => {setVisibleAccounts(value);}}
+        isVisible={(value: boolean) => {
+          setVisibleAccounts(value);
+        }}
         show={visibleAccounts}
       />
+
+      <Dialog open={ledgerOpen} onOpenChange={setLedgerOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>移动到账本</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            {ledgers
+              .filter((l) => !l.archived || l.id === record.ledgerId)
+              .map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={cn(
+                    'flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left',
+                    item.id === record.ledgerId ? 'border-primary bg-primary-soft' : 'border-border'
+                  )}
+                  onClick={() => {
+                    updateRecord(id, {ledgerId: item.id});
+                    setRecord({...record, ledgerId: item.id});
+                    setLedgerOpen(false);
+                  }}
+                >
+                  <span
+                    className="h-3 w-3 rounded-full"
+                    style={{background: themePresets[item.themeKey].primary}}
+                  />
+                  {item.name}
+                </button>
+              ))}
+          </div>
+          <Button className="mt-3 w-full" variant="secondary" onClick={() => setLedgerOpen(false)}>
+            关闭
+          </Button>
+        </DialogContent>
+      </Dialog>
     </>
   );
 });

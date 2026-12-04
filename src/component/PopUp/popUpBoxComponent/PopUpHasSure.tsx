@@ -36,6 +36,7 @@ type Props = {
   disable:boolean
   close:()=>void
   isVisible:(value:boolean)=>void
+  children?: React.ReactNode
 }
 const PopUpHasSure:FC <Props> = ({show,title,onEnsure,disable,children,close,isVisible})=>{
   const [visible,setVisible] = useState(false)

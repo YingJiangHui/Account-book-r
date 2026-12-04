@@ -4,8 +4,7 @@ import routeData from 'route/route';
 import NotFound from 'views/NotFound';
 import 'style/animation.scss';
 import Context from 'contexts/context';
-import useTags from 'hooks/useTags'
-import useRecord from 'hooks/useRecords'
+import useAppStore from 'hooks/useAppStore';
 
 interface IRouterItem {
   component?: React.ComponentType;
@@ -13,26 +12,22 @@ interface IRouterItem {
   exact?: boolean;
 }
 
-
 const Routes = () => {
-  const recordAction = useRecord()
-  const tagAction = useTags()
+  const store = useAppStore();
 
   return (
-    <Context.Provider value={{...tagAction,...recordAction}}>
+    <Context.Provider value={store}>
       <Switch>
         {routeData.map(({path, component, exact}: IRouterItem) => (
-          <Route key={path} path={path} component={component} exact={exact}/>
+          <Route key={path} path={path} component={component} exact={exact} />
         ))}
         <Route exact path="/">
-          <Redirect to="/detail"/>
+          <Redirect to="/detail" />
         </Route>
-        <Route path={'*'} component={NotFound}/>
-
+        <Route path={'*'} component={NotFound} />
       </Switch>
     </Context.Provider>
   );
-
 };
 
 export default withRouter(Routes);

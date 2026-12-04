@@ -4,6 +4,7 @@ import React from 'react';
 type Props = {
   inProp: boolean
   onChange:(value:boolean)=>void
+  children?: React.ReactNode
 }
 
 const Tip: FC<Props> =memo( ({inProp,onChange,children}) => {
