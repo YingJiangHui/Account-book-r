@@ -14,6 +14,11 @@
   --ring: #c9a227;
 }
 
+html {
+  height: 100%;
+  background: #ebe4d8;
+}
+
 html,
 body,
 #root {
@@ -21,15 +26,28 @@ body,
 }
 
 body {
-  margin: 0;
+  position: relative;
+  margin: 0 auto;
+  max-width: 500px;
   background: var(--background);
   color: var(--foreground);
-  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei',
-    system-ui, -apple-system, sans-serif;
+  font-family:
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei UI",
+    "Microsoft YaHei",
+    system-ui,
+    -apple-system,
+    sans-serif;
   font-weight: 400;
   letter-spacing: 0.01em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  min-height: 100%;
+  background: var(--background);
 }
 
 button,
