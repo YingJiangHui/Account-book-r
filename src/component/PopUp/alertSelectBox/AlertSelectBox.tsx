@@ -45,7 +45,7 @@ type Props = {
   show: boolean
   beforeTip?: string
 }
-const AlertSelectBox: FC<Props> = memo(({value, children, ensure, cancel, show, beforeTip}) => {
+const AlertSelectBox: FC<Props> = memo(({value, ensure, cancel, show, beforeTip}) => {
   const [visible, setVisible] = useState(false);
   const [hintVisible, setHintVisible] = useState(false);
   useEffect(() => {
