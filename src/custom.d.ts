@@ -1,12 +1,15 @@
-type Category = '-' | '+';
+type Category = "-" | "+";
 
-type BaseCategory = '衣' | '食' | '住' | '行' | '';
+type BaseCategory = "衣" | "食" | "住" | "行" | "";
 
-type ThemeKey = 'gold' | 'tao' | 'song' | 'mo';
+type ThemeKey = "gold" | "tao" | "song" | "mo";
+
+type ExpenseTagParent = Exclude<BaseCategory, ""> | "探索";
 
 type ExploreTag = {
   id: string;
   text: string;
+  parent: ExpenseTagParent;
 };
 
 type IncomeTag = {
@@ -42,6 +45,6 @@ type TagItem = {
 };
 
 type CategoryRecordAmount = {
-  '+': {[key: string]: number};
-  '-': {[key: string]: number};
+  "+": { [key: string]: number };
+  "-": { [key: string]: number };
 };

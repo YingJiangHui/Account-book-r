@@ -10,22 +10,23 @@ import {
   MAIN_LEDGER_ID,
   RecordItem,
   BaseCategory,
-} from './types';
+  normalizeExploreTag,
+} from "./types";
 
-const DB_NAME = 'account-book';
+const DB_NAME = "account-book";
 const DB_VERSION = 1;
-const STORE = 'kv';
+const STORE = "kv";
 
 type LegacyTag = {
   id: number;
   icon: string;
   text: string;
-  category: '-' | '+';
+  category: "-" | "+";
 };
 
 type LegacyRecord = {
   id: number;
-  category: '-' | '+';
+  category: "-" | "+";
   tagIndex: number;
   amount: number;
   note: string;
@@ -55,12 +56,12 @@ function idbGet<T>(key: string): Promise<T | undefined> {
   return openDb().then(
     (db) =>
       new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE, 'readonly');
+        const tx = db.transaction(STORE, "readonly");
         const store = tx.objectStore(STORE);
         const req = store.get(key);
         req.onsuccess = () => resolve(req.result as T | undefined);
         req.onerror = () => reject(req.error);
-      })
+      }),
   );
 }
 
@@ -68,12 +69,12 @@ function idbSet(key: string, value: unknown): Promise<void> {
   return openDb().then(
     (db) =>
       new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE, 'readwrite');
+        const tx = db.transaction(STORE, "readwrite");
         const store = tx.objectStore(STORE);
         const req = store.put(value, key);
         req.onsuccess = () => resolve();
         req.onerror = () => reject(req.error);
-      })
+      }),
   );
 }
 
@@ -81,9 +82,9 @@ function createEmptyData(): AppData {
   return {
     version: 2,
     records: [],
-    ledgers: [{...DEFAULT_MAIN_LEDGER}],
-    exploreTags: DEFAULT_EXPLORE_TAGS.map((t) => ({...t})),
-    incomeTags: DEFAULT_INCOME_TAGS.map((t) => ({...t})),
+    ledgers: [{ ...DEFAULT_MAIN_LEDGER }],
+    exploreTags: DEFAULT_EXPLORE_TAGS.map((t) => ({ ...t })),
+    incomeTags: DEFAULT_INCOME_TAGS.map((t) => ({ ...t })),
     meta: {
       recordMaxId: 0,
       exploreTagMaxId: DEFAULT_EXPLORE_TAGS.length,
@@ -95,43 +96,43 @@ function createEmptyData(): AppData {
 }
 
 const legacyBaseMap: Record<string, BaseCategory> = {
-  服装美容: '衣',
-  购物: '衣',
-  住房: '住',
-  生活缴费: '住',
-  旅行: '行',
-  娱乐: '',
-  学习: '',
-  医疗: '',
-  运动健身: '',
-  薪水: '',
-  转账: '',
-  理财: '',
-  宠物: '',
-  其他: '',
-  红包: '',
-  奖金: '',
-  退款: '',
+  服装美容: "衣",
+  购物: "衣",
+  住房: "住",
+  生活缴费: "住",
+  旅行: "行",
+  娱乐: "",
+  学习: "",
+  医疗: "",
+  运动健身: "",
+  薪水: "",
+  转账: "",
+  理财: "",
+  宠物: "",
+  其他: "",
+  红包: "",
+  奖金: "",
+  退款: "",
 };
 
 const OLD_DEFAULT_TEXTS = [
-  '服装美容',
-  '娱乐',
-  '学习',
-  '医疗',
-  '购物',
-  '运动健身',
-  '薪水',
-  '住房',
-  '生活缴费',
-  '转账',
-  '理财',
-  '宠物',
-  '其他',
-  '旅行',
-  '红包',
-  '奖金',
-  '退款',
+  "服装美容",
+  "娱乐",
+  "学习",
+  "医疗",
+  "购物",
+  "运动健身",
+  "薪水",
+  "住房",
+  "生活缴费",
+  "转账",
+  "理财",
+  "宠物",
+  "其他",
+  "旅行",
+  "红包",
+  "奖金",
+  "退款",
 ];
 
 function isOldDefaultTags(tags: LegacyTag[]): boolean {
@@ -142,15 +143,15 @@ function isOldDefaultTags(tags: LegacyTag[]): boolean {
 
 function looksLikeSampleRecords(records: LegacyRecord[]): boolean {
   if (records.length === 0) return false;
-  return records.every((r) => (r.createAt || '').startsWith('2020-'));
+  return records.every((r) => (r.createAt || "").startsWith("2020-"));
 }
 
 function migrateFromLocalStorage(): AppData {
   let tags: LegacyTag[] = [];
   let records: LegacyRecord[] = [];
   try {
-    tags = JSON.parse(window.localStorage.getItem('tags') || '[]');
-    records = JSON.parse(window.localStorage.getItem('record') || '[]');
+    tags = JSON.parse(window.localStorage.getItem("tags") || "[]");
+    records = JSON.parse(window.localStorage.getItem("record") || "[]");
   } catch {
     return createEmptyData();
   }
@@ -175,7 +176,7 @@ function migrateFromLocalStorage(): AppData {
     if (existing) return existing;
     exploreSeq += 1;
     const id = `explore-${exploreSeq}`;
-    data.exploreTags.push({id, text});
+    data.exploreTags.push({ id, text, parent: "探索" });
     exploreByText.set(text, id);
     return id;
   };
@@ -185,7 +186,7 @@ function migrateFromLocalStorage(): AppData {
     if (existing) return existing;
     incomeSeq += 1;
     const id = `income-${incomeSeq}`;
-    data.incomeTags.push({id, text});
+    data.incomeTags.push({ id, text });
     incomeByText.set(text, id);
     return id;
   };
@@ -194,23 +195,23 @@ function migrateFromLocalStorage(): AppData {
   data.records = records.map((r) => {
     maxRecordId = Math.max(maxRecordId, r.id || 0);
     const tag = tagById.get(r.tagIndex);
-    if (r.category === '+') {
+    if (r.category === "+") {
       const incomeTagId = tag ? ensureIncome(tag.text) : data.incomeTags[0].id;
       return {
         id: r.id,
-        category: '+',
-        base: '' as BaseCategory,
-        exploreId: '',
+        category: "+",
+        base: "" as BaseCategory,
+        exploreId: "",
         incomeTagId,
         amount: r.amount,
-        note: r.note || '',
+        note: r.note || "",
         createAt: r.createAt,
         ledgerId: MAIN_LEDGER_ID,
       };
     }
 
-    let base: BaseCategory = '';
-    let exploreId = '';
+    let base: BaseCategory = "";
+    let exploreId = "";
     if (tag) {
       const mapped = legacyBaseMap[tag.text];
       if (mapped) {
@@ -222,12 +223,12 @@ function migrateFromLocalStorage(): AppData {
 
     return {
       id: r.id,
-      category: '-',
+      category: "-",
       base,
       exploreId,
-      incomeTagId: '',
+      incomeTagId: "",
       amount: r.amount,
-      note: r.note || '',
+      note: r.note || "",
       createAt: r.createAt,
       ledgerId: MAIN_LEDGER_ID,
     };
@@ -235,7 +236,7 @@ function migrateFromLocalStorage(): AppData {
 
   data.meta.recordMaxId = Math.max(
     maxRecordId,
-    parseInt(window.localStorage.getItem('recordMaxId') || '0', 10) || 0
+    parseInt(window.localStorage.getItem("recordMaxId") || "0", 10) || 0,
   );
   data.meta.exploreTagMaxId = exploreSeq;
   data.meta.incomeTagMaxId = incomeSeq;
@@ -243,20 +244,49 @@ function migrateFromLocalStorage(): AppData {
 }
 
 async function persist(data: AppData): Promise<void> {
-  await idbSet('appData', data);
+  await idbSet("appData", data);
+}
+
+/** 清理旧默认探索注入，补齐住/行默认子标签 */
+function migrateExploreTagsV2(data: AppData): AppData {
+  const OLD_SEEDED = new Set(["种菜", "制皂", "手工", "活动", "自我投资"]);
+  const used = new Set(data.records.map((r) => r.exploreId).filter(Boolean));
+  let tags = data.exploreTags
+    .map((t) => normalizeExploreTag(t))
+    .filter((t) => !(OLD_SEEDED.has(t.text) && !used.has(t.id)));
+
+  let maxId = data.meta.exploreTagMaxId;
+  const have = new Set(tags.map((t) => `${t.parent}:${t.text}`));
+  for (const def of DEFAULT_EXPLORE_TAGS) {
+    const key = `${def.parent}:${def.text}`;
+    if (have.has(key)) continue;
+    maxId += 1;
+    tags = [...tags, { ...def, id: `explore-${maxId}` }];
+    have.add(key);
+  }
+
+  return {
+    ...data,
+    exploreTags: tags,
+    meta: {
+      ...data.meta,
+      exploreTagMaxId: Math.max(maxId, data.meta.exploreTagMaxId),
+    },
+  };
 }
 
 export async function initDb(): Promise<AppData> {
-  const existing = await idbGet<AppData>('appData');
+  const existing = await idbGet<AppData>("appData");
   if (existing && existing.version === 2 && Array.isArray(existing.records)) {
-    memory = {
+    memory = migrateExploreTagsV2({
       ...existing,
-      records: existing.records.map((r) => ({...r})),
-      ledgers: existing.ledgers.map((l) => ({...l})),
-      exploreTags: existing.exploreTags.map((t) => ({...t})),
-      incomeTags: existing.incomeTags.map((t) => ({...t})),
-      meta: {...existing.meta},
-    };
+      records: existing.records.map((r) => ({ ...r })),
+      ledgers: existing.ledgers.map((l) => ({ ...l })),
+      exploreTags: existing.exploreTags.map((t) => normalizeExploreTag(t)),
+      incomeTags: existing.incomeTags.map((t) => ({ ...t })),
+      meta: { ...existing.meta },
+    });
+    await persist(memory);
     return memory;
   }
 
@@ -268,7 +298,7 @@ export async function initDb(): Promise<AppData> {
 
 export function getData(): AppData {
   if (!memory) {
-    throw new Error('Database has not been initialized');
+    throw new Error("Database has not been initialized");
   }
   return memory;
 }
@@ -276,11 +306,11 @@ export function getData(): AppData {
 export async function saveData(next: AppData): Promise<void> {
   memory = {
     ...next,
-    records: next.records.map((r) => ({...r})),
-    ledgers: next.ledgers.map((l) => ({...l})),
-    exploreTags: next.exploreTags.map((t) => ({...t})),
-    incomeTags: next.incomeTags.map((t) => ({...t})),
-    meta: {...next.meta},
+    records: next.records.map((r) => ({ ...r })),
+    ledgers: next.ledgers.map((l) => ({ ...l })),
+    exploreTags: next.exploreTags.map((t) => normalizeExploreTag(t)),
+    incomeTags: next.incomeTags.map((t) => ({ ...t })),
+    meta: { ...next.meta },
   };
   await persist(memory);
 }
@@ -289,7 +319,12 @@ export async function replaceAllData(next: AppData): Promise<void> {
   await saveData(next);
 }
 
-export function nextId(kind: keyof Pick<AppMeta, 'recordMaxId' | 'exploreTagMaxId' | 'incomeTagMaxId' | 'ledgerMaxId'>): number {
+export function nextId(
+  kind: keyof Pick<
+    AppMeta,
+    "recordMaxId" | "exploreTagMaxId" | "incomeTagMaxId" | "ledgerMaxId"
+  >,
+): number {
   const data = getData();
   data.meta[kind] += 1;
   return data.meta[kind];
@@ -299,44 +334,56 @@ export function snapshotExport(): AppData {
   const data = getData();
   return {
     version: 2,
-    records: data.records.map((r) => ({...r})),
-    ledgers: data.ledgers.map((l) => ({...l})),
-    exploreTags: data.exploreTags.map((t) => ({...t})),
-    incomeTags: data.incomeTags.map((t) => ({...t})),
-    meta: {...data.meta},
+    records: data.records.map((r) => ({ ...r })),
+    ledgers: data.ledgers.map((l) => ({ ...l })),
+    exploreTags: data.exploreTags.map((t) => normalizeExploreTag(t)),
+    incomeTags: data.incomeTags.map((t) => ({ ...t })),
+    meta: { ...data.meta },
   };
 }
 
 export function validateImport(raw: unknown): AppData {
-  if (!raw || typeof raw !== 'object') {
-    throw new Error('文件格式无效');
+  if (!raw || typeof raw !== "object") {
+    throw new Error("文件格式无效");
   }
   const data = raw as Partial<AppData>;
   if (data.version !== 2) {
-    throw new Error('缺少 version: 2');
+    throw new Error("缺少 version: 2");
   }
-  if (!Array.isArray(data.records) || !Array.isArray(data.ledgers) || !Array.isArray(data.exploreTags) || !Array.isArray(data.incomeTags) || !data.meta) {
-    throw new Error('缺少必要字段');
+  if (
+    !Array.isArray(data.records) ||
+    !Array.isArray(data.ledgers) ||
+    !Array.isArray(data.exploreTags) ||
+    !Array.isArray(data.incomeTags) ||
+    !data.meta
+  ) {
+    throw new Error("缺少必要字段");
   }
   for (const r of data.records) {
-    if (typeof r.id !== 'number' || (r.category !== '+' && r.category !== '-') || typeof r.amount !== 'number') {
-      throw new Error('账单字段无效');
+    if (
+      typeof r.id !== "number" ||
+      (r.category !== "+" && r.category !== "-") ||
+      typeof r.amount !== "number"
+    ) {
+      throw new Error("账单字段无效");
     }
-    if (typeof r.ledgerId !== 'string' || typeof r.createAt !== 'string') {
-      throw new Error('账单字段无效');
+    if (typeof r.ledgerId !== "string" || typeof r.createAt !== "string") {
+      throw new Error("账单字段无效");
     }
   }
   for (const l of data.ledgers) {
-    if (typeof l.id !== 'string' || typeof l.name !== 'string') {
-      throw new Error('账本字段无效');
+    if (typeof l.id !== "string" || typeof l.name !== "string") {
+      throw new Error("账本字段无效");
     }
   }
   return {
     version: 2,
-    records: data.records.map((r) => ({...r})),
-    ledgers: data.ledgers.map((l) => ({...l})),
-    exploreTags: data.exploreTags.map((t) => ({...t})),
-    incomeTags: data.incomeTags.map((t) => ({...t})),
-    meta: {...data.meta},
+    records: data.records.map((r) => ({ ...r })),
+    ledgers: data.ledgers.map((l) => ({ ...l })),
+    exploreTags: data.exploreTags.map((t) =>
+      normalizeExploreTag(t as ExploreTag),
+    ),
+    incomeTags: data.incomeTags.map((t) => ({ ...t })),
+    meta: { ...data.meta },
   };
 }

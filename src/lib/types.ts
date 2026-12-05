@@ -1,12 +1,16 @@
-export type Category = '-' | '+';
+export type Category = "-" | "+";
 
-export type BaseCategory = '衣' | '食' | '住' | '行' | '';
+export type BaseCategory = "衣" | "食" | "住" | "行" | "";
 
-export type ThemeKey = 'gold' | 'tao' | 'song' | 'mo';
+export type ThemeKey = "gold" | "tao" | "song" | "mo";
+
+/** 支出子标签归属：衣食住行或探索 */
+export type ExpenseTagParent = Exclude<BaseCategory, ""> | "探索";
 
 export type ExploreTag = {
   id: string;
   text: string;
+  parent: ExpenseTagParent;
 };
 
 export type IncomeTag = {
@@ -53,26 +57,53 @@ export type AppData = {
   meta: AppMeta;
 };
 
-export const MAIN_LEDGER_ID = 'main';
+export const MAIN_LEDGER_ID = "main";
 
-export const BASE_OPTIONS: Exclude<BaseCategory, ''>[] = ['衣', '食', '住', '行'];
-
-export const DEFAULT_EXPLORE_TAGS: ExploreTag[] = [
-  {id: 'explore-1', text: '种菜'},
-  {id: 'explore-2', text: '制皂'},
-  {id: 'explore-3', text: '手工'},
-  {id: 'explore-4', text: '活动'},
-  {id: 'explore-5', text: '自我投资'},
+export const BASE_OPTIONS: Exclude<BaseCategory, "">[] = [
+  "衣",
+  "食",
+  "住",
+  "行",
 ];
 
+export const DEFAULT_EXPLORE_TAGS: ExploreTag[] = [
+  { id: "explore-1", text: "房租", parent: "住" },
+  { id: "explore-2", text: "加油", parent: "行" },
+  { id: "explore-3", text: "地铁", parent: "行" },
+];
+
+export const EXPENSE_TAG_PARENTS: ExpenseTagParent[] = [
+  "衣",
+  "食",
+  "住",
+  "行",
+  "探索",
+];
+
+export function normalizeExploreTag(
+  tag: Partial<ExploreTag> & Pick<ExploreTag, "id" | "text">,
+): ExploreTag {
+  const parent = tag.parent;
+  if (
+    parent === "衣" ||
+    parent === "食" ||
+    parent === "住" ||
+    parent === "行" ||
+    parent === "探索"
+  ) {
+    return { id: tag.id, text: tag.text, parent };
+  }
+  return { id: tag.id, text: tag.text, parent: "探索" };
+}
+
 export const DEFAULT_INCOME_TAGS: IncomeTag[] = [
-  {id: 'income-1', text: '薪水'},
-  {id: 'income-2', text: '其他'},
+  { id: "income-1", text: "薪水" },
+  { id: "income-2", text: "其他" },
 ];
 
 export const DEFAULT_MAIN_LEDGER: Ledger = {
   id: MAIN_LEDGER_ID,
-  name: '账簿',
-  themeKey: 'gold',
+  name: "账簿",
+  themeKey: "gold",
   archived: false,
 };
