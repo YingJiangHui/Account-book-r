@@ -1,48 +1,46 @@
-.popUp-enter{
+.popUp-enter {
   z-index: 8;
   transform: translateY(100%);
 }
-.popUp-enter-active{
+.popUp-enter-active {
   transform: translateY(0);
   transition: transform 250ms;
 }
 
-.popUp-exit{
+.popUp-exit {
   z-index: 8;
   transform: translateY(0);
 }
-.popUp-exit-active{
+.popUp-exit-active {
   transform: translateY(100%);
   transition: transform 250ms;
 }
 
-.popUp{
+.popUp {
   height: 100%;
   width: 100%;
+  max-width: 500px;
   position: absolute;
   left: 0;
-  bottom:0;
+  right: 0;
+  bottom: 0;
+  overflow-x: hidden;
 }
 
-
-
-
-
-
-.fade{
+.fade {
   z-index: 8;
 }
-.fade-enter{
+.fade-enter {
   opacity: 0;
 }
 .fade-exit {
   opacity: 1;
 }
-.fade-exit-active{
+.fade-exit-active {
   opacity: 0;
   transition: opacity 250ms;
 }
-.fade-enter-active{
+.fade-enter-active {
   opacity: 1;
   transition: opacity 250ms;
 }
