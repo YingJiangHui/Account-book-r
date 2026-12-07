@@ -15,12 +15,11 @@ import monetaryUnit from "../../lib/monetaryUnitFormat";
 import Context from "contexts/context";
 import {
   Bike,
-  Cross,
+  Flame,
   Home,
   Shirt,
   Sparkles,
   Trash2,
-  UtensilsCrossed,
   Wallet,
 } from "components/icons";
 
@@ -31,12 +30,13 @@ type Props = {
 
 function iconOf(record: RecordItem) {
   if (record.category === "+") return <Wallet className="h-5 w-5" />;
-  if (record.exploreId && !record.base) return <Sparkles className="h-5 w-5" />;
+  if ((record.exploreIds || []).length > 0 && !record.base) {
+    return <Sparkles className="h-5 w-5" />;
+  }
   if (record.base === "衣") return <Shirt className="h-5 w-5" />;
-  if (record.base === "食") return <UtensilsCrossed className="h-5 w-5" />;
+  if (record.base === "食") return <Flame className="h-5 w-5" />;
   if (record.base === "住") return <Home className="h-5 w-5" />;
   if (record.base === "行") return <Bike className="h-5 w-5" />;
-  if (record.base === "医") return <Cross className="h-5 w-5" />;
   return <Sparkles className="h-5 w-5" />;
 }
 

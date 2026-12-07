@@ -35,7 +35,7 @@ const emptyRecord: RecordItem = {
   id: 0,
   category: "-",
   base: "衣",
-  exploreId: "",
+  exploreIds: [],
   incomeTagId: "",
   amount: 0,
   note: "",
@@ -62,8 +62,11 @@ const KeepAccounts: FC<Props> = memo((props) => {
 
   const onSubmit = () => {
     if (record.category === "-") {
-      if (!record.base && !record.exploreId) {
-        window.alert("请选择衣食住行医，或选择一个探索子标签");
+      if (
+        !record.base &&
+        (!record.exploreIds || record.exploreIds.length === 0)
+      ) {
+        window.alert("请选择衣食住行，或选择一个其他子标签");
         return;
       }
     } else if (!record.incomeTagId) {
@@ -75,7 +78,7 @@ const KeepAccounts: FC<Props> = memo((props) => {
       ...record,
       ledgerId: record.ledgerId || currentLedgerId,
       base: record.category === "-" ? record.base : "",
-      exploreId: record.category === "-" ? record.exploreId : "",
+      exploreIds: record.category === "-" ? record.exploreIds || [] : [],
       incomeTagId: record.category === "+" ? record.incomeTagId : "",
     };
 
@@ -136,14 +139,14 @@ const KeepAccounts: FC<Props> = memo((props) => {
                 onChange({
                   category: value,
                   base: "",
-                  exploreId: "",
+                  exploreIds: [],
                   incomeTagId: incomeTags[0]?.id || "",
                 });
               } else {
                 onChange({
                   category: value,
                   base: "衣",
-                  exploreId: "",
+                  exploreIds: [],
                   incomeTagId: "",
                 });
               }
@@ -165,12 +168,12 @@ const KeepAccounts: FC<Props> = memo((props) => {
           <CategoryPicker
             category={record.category}
             base={record.base}
-            exploreId={record.exploreId}
+            exploreIds={record.exploreIds || []}
             incomeTagId={record.incomeTagId}
             onChange={(value) =>
               onChange({
                 base: (value.base as BaseCategory | undefined) ?? record.base,
-                exploreId: value.exploreId ?? record.exploreId,
+                exploreIds: value.exploreIds ?? record.exploreIds,
                 incomeTagId: value.incomeTagId ?? record.incomeTagId,
               })
             }

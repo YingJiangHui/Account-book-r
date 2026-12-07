@@ -19,6 +19,7 @@ import {
   RecordItem,
   ThemeKey,
   normalizeExploreTag,
+  normalizeRecord,
 } from "lib/types";
 import { applyThemeKey } from "lib/themeTokens";
 import useUpdate from "./useUpdate";
@@ -45,6 +46,8 @@ export type AppStore = {
   ledgers: Ledger[];
   currentLedgerId: string;
   currentLedger: Ledger;
+  allowMultiTag: boolean;
+  setAllowMultiTag: (value: boolean) => void;
   setCurrentLedgerId: (id: string) => void;
   createRecord: (
     record: Omit<RecordItem, "id" | "ledgerId"> &
@@ -69,7 +72,12 @@ export type AppStore = {
   createExploreTag: (text: string, parent?: ExpenseTagParent) => ExploreTag;
   createIncomeTag: (text: string) => IncomeTag;
   deleteExploreTag: (id: string) => void;
-  updateExploreTag: (id: string, text: string) => void;
+  deleteIncomeTag: (id: string) => void;
+  updateExploreTag: (
+    id: string,
+    patch: Partial<Pick<ExploreTag, "text" | "parent">>,
+  ) => void;
+  updateIncomeTag: (id: string, text: string) => void;
   findExploreTag: (id: string) => ExploreTag | undefined;
   findIncomeTag: (id: string) => IncomeTag | undefined;
   recordLabel: (record: RecordItem) => string;
@@ -86,11 +94,15 @@ export type AppStore = {
 };
 
 const useAppStore = (): AppStore => {
-  const [ready, setReady] = useState(true);
+  const [ready] = useState(true);
   const [tick, setTick] = useState(0);
   const data = getData();
   const [records, setRecords] = useState<RecordItem[]>(() =>
-    sortRecord(data.records),
+    sortRecord(
+      data.records.map((r) =>
+        normalizeRecord(r as Parameters<typeof normalizeRecord>[0]),
+      ),
+    ),
   );
   const [exploreTags, setExploreTags] = useState<ExploreTag[]>(() =>
     data.exploreTags.map((t) => normalizeExploreTag(t)),
@@ -104,6 +116,9 @@ const useAppStore = (): AppStore => {
   const [currentLedgerId, setCurrentLedgerIdState] = useState(
     data.meta.currentLedgerId || MAIN_LEDGER_ID,
   );
+  const [allowMultiTag, setAllowMultiTagState] = useState(
+    Boolean(data.meta.allowMultiTag),
+  );
 
   const persistAll = useCallback(async () => {
     const latest = getData();
@@ -112,12 +127,28 @@ const useAppStore = (): AppStore => {
     latest.incomeTags = incomeTags;
     latest.ledgers = ledgers;
     latest.meta.currentLedgerId = currentLedgerId;
+    latest.meta.allowMultiTag = allowMultiTag;
     await saveData(latest);
-  }, [records, exploreTags, incomeTags, ledgers, currentLedgerId]);
+  }, [
+    records,
+    exploreTags,
+    incomeTags,
+    ledgers,
+    currentLedgerId,
+    allowMultiTag,
+  ]);
 
   useUpdate(() => {
     void persistAll();
-  }, [records, exploreTags, incomeTags, ledgers, currentLedgerId, tick]);
+  }, [
+    records,
+    exploreTags,
+    incomeTags,
+    ledgers,
+    currentLedgerId,
+    allowMultiTag,
+    tick,
+  ]);
 
   useEffect(() => {
     const ledger = ledgers.find((l) => l.id === currentLedgerId) || ledgers[0];
@@ -141,21 +172,25 @@ const useAppStore = (): AppStore => {
     setCurrentLedgerIdState(id);
   };
 
+  const setAllowMultiTag = (value: boolean) => {
+    setAllowMultiTagState(value);
+  };
+
   const createRecord: AppStore["createRecord"] = (record) => {
     const id = nextId("recordMaxId");
     const createAt =
       record.createAt || dayjs(new Date()).format("YYYY-MM-DDTHH:mm:ss");
-    const next: RecordItem = {
+    const next = normalizeRecord({
       id,
       category: record.category,
       base: record.base || "",
-      exploreId: record.exploreId || "",
+      exploreIds: record.exploreIds || [],
       incomeTagId: record.incomeTagId || "",
       amount: record.amount,
       note: record.note || "",
       createAt,
       ledgerId: record.ledgerId || currentLedgerId,
-    };
+    });
     setRecords((rs) => sortRecord([...rs, next]));
   };
 
@@ -168,11 +203,11 @@ const useAppStore = (): AppStore => {
       sortRecord(
         rs.map((r) =>
           r.id === id
-            ? {
+            ? normalizeRecord({
                 ...r,
                 ...patch,
                 id,
-              }
+              })
             : r,
         ),
       ),
@@ -200,11 +235,12 @@ const useAppStore = (): AppStore => {
         key =
           r.category === "+"
             ? r.incomeTagId || "其他"
-            : [r.base, r.exploreId].filter(Boolean).join("+") || "未分类";
+            : [r.base, ...(r.exploreIds || [])].filter(Boolean).join("+") ||
+              "未分类";
       } else if (type === "base") {
-        key = r.base || "探索";
+        key = r.base || "其他";
       } else if (type === "explore") {
-        key = r.exploreId || "无";
+        key = (r.exploreIds || []).join("+") || "无";
       } else {
         key = dayjs(r.createAt).format(dateMap[type]);
       }
@@ -237,7 +273,7 @@ const useAppStore = (): AppStore => {
 
   const createExploreTag = (
     text: string,
-    parent: ExpenseTagParent = "探索",
+    parent: ExpenseTagParent = "其他",
   ) => {
     const id = `explore-${nextId("exploreTagMaxId")}`;
     const tag: ExploreTag = { id, text, parent };
@@ -255,14 +291,33 @@ const useAppStore = (): AppStore => {
   const deleteExploreTag = (id: string) => {
     setExploreTags((ts) => ts.filter((t) => t.id !== id));
     setRecords((rs) =>
-      rs.map((r) => (r.exploreId === id ? { ...r, exploreId: "" } : r)),
+      rs.map((r) => ({
+        ...r,
+        exploreIds: (r.exploreIds || []).filter((x) => x !== id),
+      })),
     );
   };
 
-  const updateExploreTag = (id: string, text: string) => {
-    setExploreTags((ts) =>
-      ts.map((t) => (t.id === id ? normalizeExploreTag({ ...t, text }) : t)),
+  const deleteIncomeTag = (id: string) => {
+    setIncomeTags((ts) => ts.filter((t) => t.id !== id));
+    setRecords((rs) =>
+      rs.map((r) => (r.incomeTagId === id ? { ...r, incomeTagId: "" } : r)),
     );
+  };
+
+  const updateExploreTag = (
+    id: string,
+    patch: Partial<Pick<ExploreTag, "text" | "parent">>,
+  ) => {
+    setExploreTags((ts) =>
+      ts.map((t) =>
+        t.id === id ? normalizeExploreTag({ ...t, ...patch }) : t,
+      ),
+    );
+  };
+
+  const updateIncomeTag = (id: string, text: string) => {
+    setIncomeTags((ts) => ts.map((t) => (t.id === id ? { ...t, text } : t)));
   };
 
   const findExploreTag = (id: string) => exploreTags.find((t) => t.id === id);
@@ -274,9 +329,9 @@ const useAppStore = (): AppStore => {
     }
     const parts: string[] = [];
     if (record.base) parts.push(record.base);
-    if (record.exploreId) {
-      parts.push(findExploreTag(record.exploreId)?.text || "探索");
-    }
+    (record.exploreIds || []).forEach((id) => {
+      parts.push(findExploreTag(id)?.text || "其他");
+    });
     return parts.join(" · ") || "未分类";
   };
 
@@ -319,6 +374,7 @@ const useAppStore = (): AppStore => {
     setIncomeTags(next.incomeTags.map((t) => ({ ...t })));
     setLedgers(next.ledgers.map((l) => ({ ...l })));
     setCurrentLedgerIdState(next.meta.currentLedgerId || MAIN_LEDGER_ID);
+    setAllowMultiTagState(Boolean(next.meta.allowMultiTag));
     setTick((n) => n + 1);
   };
 
@@ -331,6 +387,8 @@ const useAppStore = (): AppStore => {
     ledgers,
     currentLedgerId,
     currentLedger,
+    allowMultiTag,
+    setAllowMultiTag,
     setCurrentLedgerId,
     createRecord,
     deleteRecord,
@@ -345,7 +403,9 @@ const useAppStore = (): AppStore => {
     createExploreTag,
     createIncomeTag,
     deleteExploreTag,
+    deleteIncomeTag,
     updateExploreTag,
+    updateIncomeTag,
     findExploreTag,
     findIncomeTag,
     recordLabel,

@@ -68,11 +68,21 @@ const Statistics = memo(() => {
       Object.fromEntries(
         Object.entries(side).map(([key, value]) => {
           if (key.includes("+")) {
-            const [base, exploreId] = key.split("+");
-            return [
-              `${base || ""}${base && exploreId ? "·" : ""}${findExploreTag(exploreId)?.text || exploreId}`,
-              value,
-            ];
+            const parts = key.split("+").filter(Boolean);
+            const label = parts
+              .map((part) => {
+                if (
+                  part === "衣" ||
+                  part === "食" ||
+                  part === "住" ||
+                  part === "行"
+                ) {
+                  return part;
+                }
+                return findExploreTag(part)?.text || part;
+              })
+              .join("·");
+            return [label, value];
           }
           if (key.startsWith("income-") || findIncomeTag(key)) {
             return [findIncomeTag(key)?.text || key, value];

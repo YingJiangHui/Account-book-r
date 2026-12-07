@@ -5,12 +5,10 @@ import {
   DEFAULT_INCOME_TAGS,
   DEFAULT_MAIN_LEDGER,
   ExploreTag,
-  IncomeTag,
-  Ledger,
   MAIN_LEDGER_ID,
-  RecordItem,
   BaseCategory,
   normalizeExploreTag,
+  normalizeRecord,
 } from "./types";
 
 const DB_NAME = "account-book";
@@ -91,6 +89,7 @@ function createEmptyData(): AppData {
       incomeTagMaxId: DEFAULT_INCOME_TAGS.length,
       ledgerMaxId: 0,
       currentLedgerId: MAIN_LEDGER_ID,
+      allowMultiTag: false,
     },
   };
 }
@@ -101,7 +100,7 @@ const legacyBaseMap: Record<string, BaseCategory> = {
   住房: "住",
   生活缴费: "住",
   旅行: "行",
-  医疗: "医",
+  医疗: "",
   娱乐: "",
   学习: "",
   运动健身: "",
@@ -176,7 +175,7 @@ function migrateFromLocalStorage(): AppData {
     if (existing) return existing;
     exploreSeq += 1;
     const id = `explore-${exploreSeq}`;
-    data.exploreTags.push({ id, text, parent: "探索" });
+    data.exploreTags.push({ id, text, parent: "其他" });
     exploreByText.set(text, id);
     return id;
   };
@@ -201,7 +200,7 @@ function migrateFromLocalStorage(): AppData {
         id: r.id,
         category: "+",
         base: "" as BaseCategory,
-        exploreId: "",
+        exploreIds: [],
         incomeTagId,
         amount: r.amount,
         note: r.note || "",
@@ -211,13 +210,13 @@ function migrateFromLocalStorage(): AppData {
     }
 
     let base: BaseCategory = "";
-    let exploreId = "";
+    let exploreIds: string[] = [];
     if (tag) {
       const mapped = legacyBaseMap[tag.text];
       if (mapped) {
         base = mapped;
       } else {
-        exploreId = ensureExplore(tag.text);
+        exploreIds = [ensureExplore(tag.text)];
       }
     }
 
@@ -225,7 +224,7 @@ function migrateFromLocalStorage(): AppData {
       id: r.id,
       category: "-",
       base,
-      exploreId,
+      exploreIds,
       incomeTagId: "",
       amount: r.amount,
       note: r.note || "",
@@ -247,10 +246,12 @@ async function persist(data: AppData): Promise<void> {
   await idbSet("appData", data);
 }
 
-/** 清理旧默认探索注入，补齐住/行默认子标签 */
+/** 清理旧默认探索注入，补齐住/行默认子标签；探索→其他，去掉医 */
 function migrateExploreTagsV2(data: AppData): AppData {
   const OLD_SEEDED = new Set(["种菜", "制皂", "手工", "活动", "自我投资"]);
-  const used = new Set(data.records.map((r) => r.exploreId).filter(Boolean));
+  const used = new Set(
+    data.records.flatMap((r) => r.exploreIds || []).filter(Boolean),
+  );
   let tags = data.exploreTags
     .map((t) => normalizeExploreTag(t))
     .filter((t) => !(OLD_SEEDED.has(t.text) && !used.has(t.id)));
@@ -271,6 +272,7 @@ function migrateExploreTagsV2(data: AppData): AppData {
     meta: {
       ...data.meta,
       exploreTagMaxId: Math.max(maxId, data.meta.exploreTagMaxId),
+      allowMultiTag: Boolean(data.meta.allowMultiTag),
     },
   };
 }
@@ -280,11 +282,16 @@ export async function initDb(): Promise<AppData> {
   if (existing && existing.version === 2 && Array.isArray(existing.records)) {
     memory = migrateExploreTagsV2({
       ...existing,
-      records: existing.records.map((r) => ({ ...r })),
+      records: existing.records.map((r) =>
+        normalizeRecord(r as Parameters<typeof normalizeRecord>[0]),
+      ),
       ledgers: existing.ledgers.map((l) => ({ ...l })),
       exploreTags: existing.exploreTags.map((t) => normalizeExploreTag(t)),
       incomeTags: existing.incomeTags.map((t) => ({ ...t })),
-      meta: { ...existing.meta },
+      meta: {
+        ...existing.meta,
+        allowMultiTag: Boolean(existing.meta?.allowMultiTag),
+      },
     });
     await persist(memory);
     return memory;
@@ -306,11 +313,16 @@ export function getData(): AppData {
 export async function saveData(next: AppData): Promise<void> {
   memory = {
     ...next,
-    records: next.records.map((r) => ({ ...r })),
+    records: next.records.map((r) =>
+      normalizeRecord(r as Parameters<typeof normalizeRecord>[0]),
+    ),
     ledgers: next.ledgers.map((l) => ({ ...l })),
     exploreTags: next.exploreTags.map((t) => normalizeExploreTag(t)),
     incomeTags: next.incomeTags.map((t) => ({ ...t })),
-    meta: { ...next.meta },
+    meta: {
+      ...next.meta,
+      allowMultiTag: Boolean(next.meta.allowMultiTag),
+    },
   };
   await persist(memory);
 }
@@ -378,12 +390,17 @@ export function validateImport(raw: unknown): AppData {
   }
   return {
     version: 2,
-    records: data.records.map((r) => ({ ...r })),
+    records: data.records.map((r) =>
+      normalizeRecord(r as Parameters<typeof normalizeRecord>[0]),
+    ),
     ledgers: data.ledgers.map((l) => ({ ...l })),
     exploreTags: data.exploreTags.map((t) =>
       normalizeExploreTag(t as ExploreTag),
     ),
     incomeTags: data.incomeTags.map((t) => ({ ...t })),
-    meta: { ...data.meta },
+    meta: {
+      ...data.meta,
+      allowMultiTag: Boolean(data.meta.allowMultiTag),
+    },
   };
 }

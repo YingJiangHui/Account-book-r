@@ -21,9 +21,22 @@ import {
   DialogTitle,
 } from "components/ui/dialog";
 import { themePresets } from "lib/themeTokens";
-import { MAIN_LEDGER_ID, ThemeKey } from "lib/types";
+import {
+  EXPENSE_TAG_PARENTS,
+  ExpenseTagParent,
+  MAIN_LEDGER_ID,
+  ThemeKey,
+} from "lib/types";
 import monetaryUnit from "lib/monetaryUnitFormat";
-import { Archive, Download, Pencil, RotateCcw, Upload } from "components/icons";
+import {
+  Archive,
+  Download,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from "components/icons";
 import { cn } from "lib/utils";
 
 const Mine = () => {
@@ -39,6 +52,16 @@ const Mine = () => {
     allRecords,
     getAmount,
     categoryRecords,
+    exploreTags,
+    incomeTags,
+    allowMultiTag,
+    setAllowMultiTag,
+    createExploreTag,
+    createIncomeTag,
+    updateExploreTag,
+    updateIncomeTag,
+    deleteExploreTag,
+    deleteIncomeTag,
   } = useContext(Context);
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -48,9 +71,27 @@ const Mine = () => {
   const [archiveId, setArchiveId] = useState<string | null>(null);
   const [importPayload, setImportPayload] = useState<unknown>(null);
   const [importError, setImportError] = useState("");
+  const [tagParent, setTagParent] = useState<ExpenseTagParent | "收入">("衣");
+  const [tagDialog, setTagDialog] = useState<
+    | { mode: "create" }
+    | { mode: "edit"; kind: "expense"; id: string; text: string }
+    | { mode: "edit"; kind: "income"; id: string; text: string }
+    | null
+  >(null);
+  const [tagText, setTagText] = useState("");
+  const [deleteTag, setDeleteTag] = useState<
+    | { kind: "expense"; id: string; text: string; count: number }
+    | { kind: "income"; id: string; text: string; count: number }
+    | null
+  >(null);
 
   const active = useMemo(() => ledgers.filter((l) => !l.archived), [ledgers]);
   const archived = useMemo(() => ledgers.filter((l) => l.archived), [ledgers]);
+
+  const parentTags = useMemo(() => {
+    if (tagParent === "收入") return [];
+    return exploreTags.filter((t) => t.parent === tagParent);
+  }, [exploreTags, tagParent]);
 
   const spendOf = (ledgerId: string) => {
     const rs = allRecords.filter((r) => r.ledgerId === ledgerId);
@@ -114,6 +155,149 @@ const Mine = () => {
           {importError ? (
             <p className="mt-2 text-sm text-[#b54a3c]">{importError}</p>
           ) : null}
+        </section>
+
+        <section className="rounded-2xl border border-border bg-card p-4">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">标签</h2>
+            <button
+              type="button"
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-xs",
+                allowMultiTag
+                  ? "border-primary bg-primary text-white"
+                  : "border-border bg-[#f7f4ec] text-muted",
+              )}
+              onClick={() => setAllowMultiTag(!allowMultiTag)}
+            >
+              子标签多选：{allowMultiTag ? "开" : "关"}
+            </button>
+          </div>
+          <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+            {EXPENSE_TAG_PARENTS.map((parent) => (
+              <button
+                key={parent}
+                type="button"
+                className={cn(
+                  "shrink-0 rounded-full border px-3 py-1.5 text-xs",
+                  tagParent === parent
+                    ? "border-primary bg-primary text-white"
+                    : "border-border bg-card text-muted",
+                )}
+                onClick={() => setTagParent(parent)}
+              >
+                {parent}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={cn(
+                "shrink-0 rounded-full border px-3 py-1.5 text-xs",
+                tagParent === "收入"
+                  ? "border-primary bg-primary text-white"
+                  : "border-border bg-card text-muted",
+              )}
+              onClick={() => setTagParent("收入")}
+            >
+              收入
+            </button>
+          </div>
+          <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+            {tagParent === "收入"
+              ? incomeTags.map((tag) => (
+                  <div
+                    key={tag.id}
+                    className="flex items-center gap-2 rounded-xl border border-border px-3 py-2"
+                  >
+                    <div className="min-w-0 flex-1 truncate text-sm">
+                      {tag.text}
+                    </div>
+                    <button
+                      type="button"
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-primary-soft"
+                      onClick={() => {
+                        setTagDialog({
+                          mode: "edit",
+                          kind: "income",
+                          id: tag.id,
+                          text: tag.text,
+                        });
+                        setTagText(tag.text);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-primary-soft"
+                      onClick={() =>
+                        setDeleteTag({
+                          kind: "income",
+                          id: tag.id,
+                          text: tag.text,
+                          count: allRecords.filter(
+                            (r) => r.incomeTagId === tag.id,
+                          ).length,
+                        })
+                      }
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))
+              : parentTags.map((tag) => (
+                  <div
+                    key={tag.id}
+                    className="flex items-center gap-2 rounded-xl border border-border px-3 py-2"
+                  >
+                    <div className="min-w-0 flex-1 truncate text-sm">
+                      {tag.text}
+                    </div>
+                    <button
+                      type="button"
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-primary-soft"
+                      onClick={() => {
+                        setTagDialog({
+                          mode: "edit",
+                          kind: "expense",
+                          id: tag.id,
+                          text: tag.text,
+                        });
+                        setTagText(tag.text);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-primary-soft"
+                      onClick={() =>
+                        setDeleteTag({
+                          kind: "expense",
+                          id: tag.id,
+                          text: tag.text,
+                          count: allRecords.filter((r) =>
+                            (r.exploreIds || []).includes(tag.id),
+                          ).length,
+                        })
+                      }
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+            <button
+              type="button"
+              className="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-border px-3 py-2.5 text-sm text-muted"
+              onClick={() => {
+                setTagDialog({ mode: "create" });
+                setTagText("");
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              添加{tagParent === "收入" ? "收入类型" : "子标签"}
+            </button>
+          </div>
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-border bg-card">
@@ -289,6 +473,82 @@ const Mine = () => {
               }}
             >
               归档
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog
+        open={Boolean(tagDialog)}
+        onOpenChange={(open) => !open && setTagDialog(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {tagDialog?.mode === "edit"
+                ? "编辑标签"
+                : tagParent === "收入"
+                  ? "新增收入类型"
+                  : `新增「${tagParent}」子标签`}
+            </DialogTitle>
+          </DialogHeader>
+          <Input
+            value={tagText}
+            maxLength={8}
+            onChange={(e) => setTagText(e.target.value)}
+          />
+          <Button
+            className="mt-4 w-full"
+            disabled={!tagText.trim()}
+            onClick={() => {
+              const text = tagText.trim();
+              if (!text || !tagDialog) return;
+              if (tagDialog.mode === "create") {
+                if (tagParent === "收入") createIncomeTag(text);
+                else createExploreTag(text, tagParent);
+              } else if (tagDialog.kind === "expense") {
+                updateExploreTag(tagDialog.id, { text });
+              } else {
+                updateIncomeTag(tagDialog.id, text);
+              }
+              setTagDialog(null);
+              setTagText("");
+            }}
+          >
+            保存
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={Boolean(deleteTag)}
+        onOpenChange={(open) => !open && setDeleteTag(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除「{deleteTag?.text}」？</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTag && deleteTag.count > 0
+                ? `有 ${deleteTag.count} 条账单使用该标签，删除后相关账单会去掉该标签。`
+                : "删除后不可恢复，可随时重新添加。"}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setDeleteTag(null)}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!deleteTag) return;
+                if (deleteTag.kind === "expense") {
+                  deleteExploreTag(deleteTag.id);
+                } else {
+                  deleteIncomeTag(deleteTag.id);
+                }
+                setDeleteTag(null);
+              }}
+            >
+              删除
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
