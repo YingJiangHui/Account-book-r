@@ -1,6 +1,6 @@
 type Category = "-" | "+";
 
-type BaseCategory = "衣" | "食" | "住" | "行" | "";
+type BaseCategory = "衣" | "食" | "住" | "行" | "医" | "";
 
 type ThemeKey = "gold" | "tao" | "song" | "mo";
 

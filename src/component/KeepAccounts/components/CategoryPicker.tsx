@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import {
   Bike,
+  Cross,
   Home,
   Plus,
   Shirt,
@@ -48,6 +49,7 @@ const baseMeta: {
   { key: "食", label: "食", icon: <UtensilsCrossed className="h-5 w-5" /> },
   { key: "住", label: "住", icon: <Home className="h-5 w-5" /> },
   { key: "行", label: "行", icon: <Bike className="h-5 w-5" /> },
+  { key: "医", label: "医", icon: <Cross className="h-5 w-5" /> },
 ];
 
 type Props = {
@@ -295,7 +297,7 @@ const CategoryPicker: FC<Props> = ({
 
   return (
     <div className="mb-1 mt-1 space-y-3 pb-1 pt-1 select-none">
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         {baseMeta.map((item) => (
           <button
             key={item.key}

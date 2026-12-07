@@ -1,13 +1,13 @@
-import React from 'react';
+import React from "react";
 
 type IconProps = React.SVGProps<SVGSVGElement>;
 
 const base = {
-  fill: 'none',
-  stroke: 'currentColor',
+  fill: "none",
+  stroke: "currentColor",
   strokeWidth: 2,
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
 };
 
 export const ChevronDown = (props: IconProps) => (
@@ -99,6 +99,12 @@ export const Bike = (props: IconProps) => (
     <circle cx="5.5" cy="17.5" r="3.5" />
     <path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2z" />
     <path d="M12 17.5V14l-3-3 4-3 2 3h3" />
+  </svg>
+);
+
+export const Cross = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" width="1em" height="1em" {...base} {...props}>
+    <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" />
   </svg>
 );
 

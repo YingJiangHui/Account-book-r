@@ -63,7 +63,7 @@ const KeepAccounts: FC<Props> = memo((props) => {
   const onSubmit = () => {
     if (record.category === "-") {
       if (!record.base && !record.exploreId) {
-        window.alert("请选择衣食住行，或选择一个探索子标签");
+        window.alert("请选择衣食住行医，或选择一个探索子标签");
         return;
       }
     } else if (!record.incomeTagId) {

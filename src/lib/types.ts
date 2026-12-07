@@ -1,10 +1,10 @@
 export type Category = "-" | "+";
 
-export type BaseCategory = "衣" | "食" | "住" | "行" | "";
+export type BaseCategory = "衣" | "食" | "住" | "行" | "医" | "";
 
 export type ThemeKey = "gold" | "tao" | "song" | "mo";
 
-/** 支出子标签归属：衣食住行或探索 */
+/** 支出子标签归属：衣食住行医或探索 */
 export type ExpenseTagParent = Exclude<BaseCategory, ""> | "探索";
 
 export type ExploreTag = {
@@ -64,6 +64,7 @@ export const BASE_OPTIONS: Exclude<BaseCategory, "">[] = [
   "食",
   "住",
   "行",
+  "医",
 ];
 
 export const DEFAULT_EXPLORE_TAGS: ExploreTag[] = [
@@ -77,6 +78,7 @@ export const EXPENSE_TAG_PARENTS: ExpenseTagParent[] = [
   "食",
   "住",
   "行",
+  "医",
   "探索",
 ];
 
@@ -89,6 +91,7 @@ export function normalizeExploreTag(
     parent === "食" ||
     parent === "住" ||
     parent === "行" ||
+    parent === "医" ||
     parent === "探索"
   ) {
     return { id: tag.id, text: tag.text, parent };
