@@ -13,15 +13,8 @@ import {
 import { NavLink } from "react-router-dom";
 import monetaryUnit from "../../lib/monetaryUnitFormat";
 import Context from "contexts/context";
-import {
-  Bike,
-  Flame,
-  Home,
-  Shirt,
-  Sparkles,
-  Trash2,
-  Wallet,
-} from "components/icons";
+import { Trash2, Wallet } from "components/icons";
+import MainTagIcon from "lib/mainTagIcon";
 
 type Props = {
   onRemove: (id: number) => void;
@@ -30,14 +23,7 @@ type Props = {
 
 function iconOf(record: RecordItem) {
   if (record.category === "+") return <Wallet className="h-5 w-5" />;
-  if ((record.exploreIds || []).length > 0 && !record.base) {
-    return <Sparkles className="h-5 w-5" />;
-  }
-  if (record.base === "衣") return <Shirt className="h-5 w-5" />;
-  if (record.base === "食") return <Flame className="h-5 w-5" />;
-  if (record.base === "住") return <Home className="h-5 w-5" />;
-  if (record.base === "行") return <Bike className="h-5 w-5" />;
-  return <Sparkles className="h-5 w-5" />;
+  return <MainTagIcon id={record.base} />;
 }
 
 const Records: FC<Props> = (props) => {

@@ -75,6 +75,13 @@ export const Shirt = (props: IconProps) => (
   </svg>
 );
 
+/** 篝火，用于「食」 */
+export const Flame = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" width="1em" height="1em" {...base} {...props}>
+    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+  </svg>
+);
+
 export const UtensilsCrossed = (props: IconProps) => (
   <svg viewBox="0 0 24 24" width="1em" height="1em" {...base} {...props}>
     <path d="m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8" />
@@ -83,13 +90,6 @@ export const UtensilsCrossed = (props: IconProps) => (
     <path d="m8 8-5 5" />
     <path d="m2 22 5-5" />
     <path d="m14 14 7 7" />
-  </svg>
-);
-
-/** 篝火 / 灶火，用于「食」 */
-export const Flame = (props: IconProps) => (
-  <svg viewBox="0 0 24 24" width="1em" height="1em" {...base} {...props}>
-    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
   </svg>
 );
 
@@ -112,6 +112,13 @@ export const Bike = (props: IconProps) => (
 export const Cross = (props: IconProps) => (
   <svg viewBox="0 0 24 24" width="1em" height="1em" {...base} {...props}>
     <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" />
+  </svg>
+);
+
+export const Tag = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" width="1em" height="1em" {...base} {...props}>
+    <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" />
+    <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
   </svg>
 );
 

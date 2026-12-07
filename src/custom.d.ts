@@ -1,10 +1,17 @@
 type Category = "-" | "+";
 
-type BaseCategory = "衣" | "食" | "住" | "行" | "";
+/** 支出主标签 id，空字符串表示未选 */
+type BaseCategory = string;
 
 type ThemeKey = "gold" | "tao" | "song" | "mo";
 
-type ExpenseTagParent = Exclude<BaseCategory, ""> | "其他";
+/** 支出子标签归属的主标签 id */
+type ExpenseTagParent = string;
+
+type MainTag = {
+  id: string;
+  name: string;
+};
 
 type ExploreTag = {
   id: string;
@@ -28,7 +35,7 @@ type RecordItem = {
   id: number;
   category: Category;
   base: BaseCategory;
-  exploreIds: string[];
+  exploreId: string;
   incomeTagId: string;
   amount: number;
   note: string;

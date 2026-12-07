@@ -1,11 +1,17 @@
 export type Category = "-" | "+";
 
-export type BaseCategory = "衣" | "食" | "住" | "行" | "";
+/** 支出主标签 id，空字符串表示未选 */
+export type BaseCategory = string;
 
 export type ThemeKey = "gold" | "tao" | "song" | "mo";
 
-/** 支出子标签归属：衣食住行或其他 */
-export type ExpenseTagParent = Exclude<BaseCategory, ""> | "其他";
+/** 支出子标签归属的主标签 id */
+export type ExpenseTagParent = string;
+
+export type MainTag = {
+  id: string;
+  name: string;
+};
 
 export type ExploreTag = {
   id: string;
@@ -28,10 +34,10 @@ export type Ledger = {
 export type RecordItem = {
   id: number;
   category: Category;
-  /** 支出基本类，收入为空 */
+  /** 支出主标签 id，收入为空 */
   base: BaseCategory;
-  /** 支出子标签 id 列表 */
-  exploreIds: string[];
+  /** 支出子标签 id，未选为空字符串 */
+  exploreId: string;
   /** 收入标签 id，支出为空字符串 */
   incomeTagId: string;
   amount: number;
@@ -45,9 +51,8 @@ export type AppMeta = {
   exploreTagMaxId: number;
   incomeTagMaxId: number;
   ledgerMaxId: number;
+  mainTagMaxId: number;
   currentLedgerId: string;
-  /** 记账时子标签是否可多选 */
-  allowMultiTag: boolean;
 };
 
 export type AppData = {
@@ -56,16 +61,20 @@ export type AppData = {
   ledgers: Ledger[];
   exploreTags: ExploreTag[];
   incomeTags: IncomeTag[];
+  mainTags: MainTag[];
   meta: AppMeta;
 };
 
 export const MAIN_LEDGER_ID = "main";
 
-export const BASE_OPTIONS: Exclude<BaseCategory, "">[] = [
-  "衣",
-  "食",
-  "住",
-  "行",
+/** 默认主标签：衣食住行、其他，医放在最后 */
+export const DEFAULT_MAIN_TAGS: MainTag[] = [
+  { id: "衣", name: "衣" },
+  { id: "食", name: "食" },
+  { id: "住", name: "住" },
+  { id: "行", name: "行" },
+  { id: "其他", name: "其他" },
+  { id: "医", name: "医" },
 ];
 
 export const DEFAULT_EXPLORE_TAGS: ExploreTag[] = [
@@ -74,73 +83,24 @@ export const DEFAULT_EXPLORE_TAGS: ExploreTag[] = [
   { id: "explore-3", text: "地铁", parent: "行" },
 ];
 
-export const EXPENSE_TAG_PARENTS: ExpenseTagParent[] = [
-  "衣",
-  "食",
-  "住",
-  "行",
-  "其他",
-];
-
-export function normalizeExpenseParent(parent: unknown): ExpenseTagParent {
-  if (
-    parent === "衣" ||
-    parent === "食" ||
-    parent === "住" ||
-    parent === "行" ||
-    parent === "其他"
-  ) {
-    return parent;
-  }
-  // 兼容旧版：探索→其他，医→其他
-  if (parent === "探索" || parent === "医") return "其他";
-  return "其他";
-}
-
 export function normalizeExploreTag(
   tag: Partial<ExploreTag> & Pick<ExploreTag, "id" | "text">,
 ): ExploreTag {
+  const parent = tag.parent === "探索" ? "其他" : tag.parent;
   return {
     id: tag.id,
     text: tag.text,
-    parent: normalizeExpenseParent(tag.parent),
+    parent: parent ? parent : "其他",
   };
 }
 
-export function normalizeBaseCategory(base: unknown): BaseCategory {
-  if (base === "衣" || base === "食" || base === "住" || base === "行")
-    return base;
-  // 去掉医大类
-  return "";
-}
-
-export function normalizeRecord(
-  raw: Partial<RecordItem> & {
-    id: number;
-    category: Category;
-    amount: number;
-    createAt: string;
-    ledgerId: string;
-    exploreId?: string;
-  },
-): RecordItem {
-  const fromLegacy = raw.exploreId ? [raw.exploreId] : [];
-  const exploreIds = Array.isArray(raw.exploreIds)
-    ? raw.exploreIds.filter(
-        (id): id is string => typeof id === "string" && Boolean(id),
-      )
-    : fromLegacy;
-  return {
-    id: raw.id,
-    category: raw.category,
-    base: normalizeBaseCategory(raw.base),
-    exploreIds: Array.from(new Set(exploreIds)),
-    incomeTagId: raw.incomeTagId || "",
-    amount: raw.amount,
-    note: raw.note || "",
-    createAt: raw.createAt,
-    ledgerId: raw.ledgerId,
-  };
+export function normalizeMainTags(raw: MainTag[] | undefined): MainTag[] {
+  if (!Array.isArray(raw)) {
+    return DEFAULT_MAIN_TAGS.map((tag) => ({ ...tag }));
+  }
+  return raw
+    .filter((tag) => tag && tag.id && tag.name && tag.name.trim())
+    .map((tag) => ({ id: String(tag.id), name: tag.name.trim() }));
 }
 
 export const DEFAULT_INCOME_TAGS: IncomeTag[] = [

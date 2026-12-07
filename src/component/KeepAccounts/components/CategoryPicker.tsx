@@ -6,9 +6,10 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Bike, Flame, Home, Plus, Shirt, Sparkles, X } from "components/icons";
+import { Plus, X } from "components/icons";
 import Context from "contexts/context";
-import { BaseCategory, ExploreTag, ExpenseTagParent } from "lib/types";
+import MainTagIcon from "lib/mainTagIcon";
+import { BaseCategory, ExploreTag } from "lib/types";
 import { cn } from "lib/utils";
 import { Button } from "components/ui/button";
 import {
@@ -31,25 +32,14 @@ import {
 
 const LONG_PRESS_MS = 520;
 
-const baseMeta: {
-  key: Exclude<BaseCategory, "">;
-  label: string;
-  icon: React.ReactNode;
-}[] = [
-  { key: "衣", label: "衣", icon: <Shirt className="h-5 w-5" /> },
-  { key: "食", label: "食", icon: <Flame className="h-5 w-5" /> },
-  { key: "住", label: "住", icon: <Home className="h-5 w-5" /> },
-  { key: "行", label: "行", icon: <Bike className="h-5 w-5" /> },
-];
-
 type Props = {
   category: Category;
   base: BaseCategory;
-  exploreIds: string[];
+  exploreId: string;
   incomeTagId: string;
   onChange: (value: {
     base?: BaseCategory;
-    exploreIds?: string[];
+    exploreId?: string;
     incomeTagId?: string;
   }) => void;
 };
@@ -82,7 +72,7 @@ const SubTagChip: FC<SubTagChipProps> = ({
       <button
         type="button"
         className={cn(
-          "w-full rounded-xl border px-3 py-2.5 text-left text-sm",
+          "w-full rounded-xl border px-2 py-2 text-xs",
           selected
             ? "border-primary bg-primary-soft text-primary-deep"
             : "border-border bg-card text-foreground",
@@ -128,23 +118,22 @@ const SubTagChip: FC<SubTagChipProps> = ({
 const CategoryPicker: FC<Props> = ({
   category,
   base,
-  exploreIds,
+  exploreId,
   incomeTagId,
   onChange,
 }) => {
   const {
     exploreTags,
     incomeTags,
+    mainTags,
     allRecords,
-    allowMultiTag,
     createExploreTag,
     createIncomeTag,
     deleteExploreTag,
     findExploreTag,
+    findMainTag,
   } = useContext(Context);
-  const [activeParent, setActiveParent] = useState<ExpenseTagParent | null>(
-    base || null,
-  );
+  const [activeParent, setActiveParent] = useState<string | null>(base || null);
   const [addOpen, setAddOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [pendingDelete, setPendingDelete] = useState<ExploreTag | null>(null);
@@ -154,10 +143,11 @@ const CategoryPicker: FC<Props> = ({
       setActiveParent(base);
       return;
     }
-    if (exploreIds.length > 0) {
-      setActiveParent(findExploreTag(exploreIds[0])?.parent || "其他");
+    if (exploreId) {
+      setActiveParent(findExploreTag(exploreId)?.parent || null);
+      return;
     }
-  }, [base, exploreIds, findExploreTag]);
+  }, [base, exploreId, findExploreTag]);
 
   const parentTags = useMemo(
     () =>
@@ -167,17 +157,19 @@ const CategoryPicker: FC<Props> = ({
 
   const linkedCount = useMemo(() => {
     if (!pendingDelete) return 0;
-    return allRecords.filter((r) =>
-      (r.exploreIds || []).includes(pendingDelete.id),
-    ).length;
+    return allRecords.filter((r) => r.exploreId === pendingDelete.id).length;
   }, [allRecords, pendingDelete]);
+
+  const requestDelete = (tag: ExploreTag) => {
+    setPendingDelete(tag);
+  };
 
   const confirmDelete = () => {
     if (!pendingDelete) return;
     const id = pendingDelete.id;
     deleteExploreTag(id);
-    if (exploreIds.includes(id)) {
-      onChange({ exploreIds: exploreIds.filter((x) => x !== id) });
+    if (exploreId === id) {
+      onChange({ exploreId: "" });
     }
     setPendingDelete(null);
   };
@@ -185,19 +177,19 @@ const CategoryPicker: FC<Props> = ({
   if (category === "+") {
     return (
       <div className="mb-1 mt-1 space-y-3 pt-1 select-none">
-        <div className="max-h-44 space-y-2 overflow-y-auto pr-1">
+        <div className="grid grid-cols-4 gap-2">
           {incomeTags.map((tag) => (
             <button
               key={tag.id}
               type="button"
               className={cn(
-                "flex w-full items-center rounded-xl border px-3 py-2.5 text-left text-sm",
+                "flex h-16 flex-col items-center justify-center rounded-xl border text-xs",
                 incomeTagId === tag.id
                   ? "border-primary bg-primary text-white"
                   : "border-border bg-[#f7f4ec] text-muted",
               )}
               onClick={() =>
-                onChange({ incomeTagId: tag.id, base: "", exploreIds: [] })
+                onChange({ incomeTagId: tag.id, base: "", exploreId: "" })
               }
             >
               {tag.text}
@@ -205,10 +197,10 @@ const CategoryPicker: FC<Props> = ({
           ))}
           <button
             type="button"
-            className="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-border px-3 py-2.5 text-sm text-muted"
+            className="flex h-16 flex-col items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted"
             onClick={() => setAddOpen(true)}
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="mb-1 h-4 w-4" />
             添加
           </button>
         </div>
@@ -227,7 +219,7 @@ const CategoryPicker: FC<Props> = ({
               disabled={!newName.trim()}
               onClick={() => {
                 const tag = createIncomeTag(newName.trim());
-                onChange({ incomeTagId: tag.id, base: "", exploreIds: [] });
+                onChange({ incomeTagId: tag.id, base: "", exploreId: "" });
                 setNewName("");
                 setAddOpen(false);
               }}
@@ -240,107 +232,72 @@ const CategoryPicker: FC<Props> = ({
     );
   }
 
-  const selectBase = (key: Exclude<BaseCategory, "">) => {
-    const nextBase = base === key && activeParent === key ? "" : key;
+  const selectBase = (id: string) => {
+    const nextBase = base === id && activeParent === id ? "" : id;
     if (!nextBase) {
       setActiveParent(null);
-      onChange({ base: "", exploreIds: [], incomeTagId: "" });
+      onChange({ base: "", exploreId: "", incomeTagId: "" });
       return;
     }
     setActiveParent(nextBase);
-    const keep = exploreIds.filter(
-      (id) => findExploreTag(id)?.parent === nextBase,
-    );
-    onChange({ base: nextBase, exploreIds: keep, incomeTagId: "" });
-  };
-
-  const selectOtherBucket = () => {
-    if (activeParent === "其他" && !base) {
-      setActiveParent(null);
-      onChange({ exploreIds: [], incomeTagId: "" });
-      return;
-    }
-    setActiveParent("其他");
-    onChange({ base: "", incomeTagId: "" });
+    const keepExplore =
+      exploreId && findExploreTag(exploreId)?.parent === nextBase
+        ? exploreId
+        : "";
+    onChange({ base: nextBase, exploreId: keepExplore, incomeTagId: "" });
   };
 
   const selectSubTag = (tag: ExploreTag) => {
-    const selected = exploreIds.includes(tag.id);
-    let nextIds: string[];
-    if (allowMultiTag) {
-      const sameParent = exploreIds.filter(
-        (id) => findExploreTag(id)?.parent === tag.parent,
-      );
-      nextIds = selected
-        ? sameParent.filter((id) => id !== tag.id)
-        : [...sameParent, tag.id];
-    } else {
-      nextIds = selected ? [] : [tag.id];
-    }
-
-    if (tag.parent === "其他") {
-      onChange({ base: "", exploreIds: nextIds, incomeTagId: "" });
-      setActiveParent("其他");
-      return;
-    }
-    onChange({ base: tag.parent, exploreIds: nextIds, incomeTagId: "" });
+    onChange({
+      base: tag.parent,
+      exploreId: exploreId === tag.id ? "" : tag.id,
+      incomeTagId: "",
+    });
     setActiveParent(tag.parent);
   };
 
+  const parentTag = activeParent ? findMainTag(activeParent) : undefined;
+  const parentName = parentTag ? parentTag.name : "";
+
   return (
     <div className="mb-1 mt-1 space-y-3 pb-1 pt-1 select-none">
-      <div className="grid grid-cols-5 gap-2">
-        {baseMeta.map((item) => (
+      <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {mainTags.map((item) => (
           <button
-            key={item.key}
+            key={item.id}
             type="button"
             className={cn(
-              "flex h-16 flex-col items-center justify-center gap-1 rounded-xl border text-xs",
-              base === item.key || activeParent === item.key
+              "flex h-16 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border text-xs",
+              base === item.id || activeParent === item.id
                 ? "border-primary bg-primary text-white"
                 : "border-border bg-[#f7f4ec] text-muted",
             )}
-            onClick={() => selectBase(item.key)}
+            onClick={() => selectBase(item.id)}
           >
-            {item.icon}
-            {item.label}
+            <MainTagIcon id={item.id} />
+            <span className="max-w-full truncate px-1">{item.name}</span>
           </button>
         ))}
-        <button
-          type="button"
-          className={cn(
-            "flex h-16 flex-col items-center justify-center gap-1 rounded-xl border text-xs",
-            activeParent === "其他"
-              ? "border-primary bg-primary text-white"
-              : "border-border bg-[#f7f4ec] text-muted",
-          )}
-          onClick={selectOtherBucket}
-        >
-          <Sparkles className="h-5 w-5" />
-          其他
-        </button>
       </div>
 
       {activeParent ? (
         <div className="rounded-2xl border border-border bg-card p-3">
           <div className="mb-2 text-xs text-muted">
-            {activeParent === "其他"
-              ? `选择其他子标签${allowMultiTag ? "（可多选）" : ""}`
-              : `选择「${activeParent}」的子标签（可选${allowMultiTag ? "，可多选" : ""}）`}
+            {`选择「${parentName}」的子标签（可选）`}
           </div>
-          <div className="max-h-44 space-y-2 overflow-y-auto pr-1">
+          <div className="grid grid-cols-3 gap-3">
             {parentTags.map((tag) => (
               <SubTagChip
                 key={tag.id}
                 tag={tag}
-                selected={exploreIds.includes(tag.id)}
+                selected={exploreId === tag.id}
                 onSelect={() => selectSubTag(tag)}
-                onDeleteRequest={() => setPendingDelete(tag)}
+                onDeleteRequest={() => requestDelete(tag)}
               />
             ))}
             <button
               type="button"
-              className="w-full rounded-xl border border-dashed border-border px-3 py-2.5 text-sm text-muted"
+              className="rounded-xl border border-dashed border-border px-2 py-2 text-xs text-muted"
               onClick={() => setAddOpen(true)}
             >
               + 添加
@@ -352,7 +309,7 @@ const CategoryPicker: FC<Props> = ({
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>新增{activeParent || ""}子标签</DialogTitle>
+            <DialogTitle>新增「{parentName}」子标签</DialogTitle>
           </DialogHeader>
           <Input
             value={newName}
@@ -386,7 +343,7 @@ const CategoryPicker: FC<Props> = ({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {linkedCount > 0
-                ? `有 ${linkedCount} 条账单使用该标签，删除后账单会去掉该子标签，大类仍保留。`
+                ? `有 ${linkedCount} 条账单使用该标签，删除后账单会去掉子标签，大类仍保留。`
                 : "删除后不可恢复，可随时重新添加。"}
             </AlertDialogDescription>
           </AlertDialogHeader>

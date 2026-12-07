@@ -21,6 +21,7 @@ const Statistics = memo(() => {
     currentLedgerId,
     findExploreTag,
     findIncomeTag,
+    findMainTag,
   } = useContext(Context);
 
   const [statsLedgerId, setStatsLedgerId] = useState(currentLedgerId);
@@ -68,22 +69,16 @@ const Statistics = memo(() => {
       Object.fromEntries(
         Object.entries(side).map(([key, value]) => {
           if (key.includes("+")) {
-            const parts = key.split("+").filter(Boolean);
-            const label = parts
-              .map((part) => {
-                if (
-                  part === "衣" ||
-                  part === "食" ||
-                  part === "住" ||
-                  part === "行"
-                ) {
-                  return part;
-                }
-                return findExploreTag(part)?.text || part;
-              })
-              .join("·");
-            return [label, value];
+            const [base, exploreId] = key.split("+");
+            const baseName = findMainTag(base)?.name || base;
+            const subName = findExploreTag(exploreId)?.text || exploreId;
+            return [
+              `${baseName}${baseName && exploreId ? "·" : ""}${subName}`,
+              value,
+            ];
           }
+          const main = findMainTag(key);
+          if (main) return [main.name, value];
           if (key.startsWith("income-") || findIncomeTag(key)) {
             return [findIncomeTag(key)?.text || key, value];
           }
@@ -94,7 +89,7 @@ const Statistics = memo(() => {
         }),
       );
     return { "+": mapKeys(raw["+"]), "-": mapKeys(raw["-"]) };
-  }, [recordList, computerAmount, findExploreTag, findIncomeTag]);
+  }, [recordList, computerAmount, findExploreTag, findIncomeTag, findMainTag]);
 
   const orderedLedgers = useMemo(() => {
     const active = ledgers.filter((l) => !l.archived);

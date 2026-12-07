@@ -4,6 +4,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import "style/index.scss";
@@ -35,7 +36,7 @@ const emptyRecord: RecordItem = {
   id: 0,
   category: "-",
   base: "衣",
-  exploreIds: [],
+  exploreId: "",
   incomeTagId: "",
   amount: 0,
   note: "",
@@ -44,7 +45,8 @@ const emptyRecord: RecordItem = {
 };
 
 const KeepAccounts: FC<Props> = memo((props) => {
-  const { incomeTags, currentLedgerId } = useContext(Context);
+  const { incomeTags, currentLedgerId, mainTags } = useContext(Context);
+  const defaultBase = useMemo(() => mainTags[0]?.id || "", [mainTags]);
   const { show, ensure, isVisible, defaultRecord, id } = props;
   const [visibleRemark, setVisibleRemark] = useState(false);
   const [record, setRecord] = useState<RecordItem>(emptyRecord);
@@ -62,11 +64,8 @@ const KeepAccounts: FC<Props> = memo((props) => {
 
   const onSubmit = () => {
     if (record.category === "-") {
-      if (
-        !record.base &&
-        (!record.exploreIds || record.exploreIds.length === 0)
-      ) {
-        window.alert("请选择衣食住行，或选择一个其他子标签");
+      if (!record.base) {
+        window.alert("请选择主标签");
         return;
       }
     } else if (!record.incomeTagId) {
@@ -78,7 +77,7 @@ const KeepAccounts: FC<Props> = memo((props) => {
       ...record,
       ledgerId: record.ledgerId || currentLedgerId,
       base: record.category === "-" ? record.base : "",
-      exploreIds: record.category === "-" ? record.exploreIds || [] : [],
+      exploreId: record.category === "-" ? record.exploreId : "",
       incomeTagId: record.category === "+" ? record.incomeTagId : "",
     };
 
@@ -89,7 +88,7 @@ const KeepAccounts: FC<Props> = memo((props) => {
       setOutput("clear");
       setRecord({
         ...emptyRecord,
-        base: "衣",
+        base: defaultBase,
         incomeTagId: incomeTags[0]?.id || "",
         ledgerId: currentLedgerId,
       });
@@ -110,7 +109,7 @@ const KeepAccounts: FC<Props> = memo((props) => {
     } else {
       setRecord({
         ...emptyRecord,
-        base: "衣",
+        base: defaultBase,
         incomeTagId: incomeTags[0]?.id || "",
         ledgerId: currentLedgerId,
       });
@@ -139,14 +138,14 @@ const KeepAccounts: FC<Props> = memo((props) => {
                 onChange({
                   category: value,
                   base: "",
-                  exploreIds: [],
+                  exploreId: "",
                   incomeTagId: incomeTags[0]?.id || "",
                 });
               } else {
                 onChange({
                   category: value,
-                  base: "衣",
-                  exploreIds: [],
+                  base: defaultBase,
+                  exploreId: "",
                   incomeTagId: "",
                 });
               }
@@ -168,12 +167,12 @@ const KeepAccounts: FC<Props> = memo((props) => {
           <CategoryPicker
             category={record.category}
             base={record.base}
-            exploreIds={record.exploreIds || []}
+            exploreId={record.exploreId}
             incomeTagId={record.incomeTagId}
             onChange={(value) =>
               onChange({
                 base: (value.base as BaseCategory | undefined) ?? record.base,
-                exploreIds: value.exploreIds ?? record.exploreIds,
+                exploreId: value.exploreId ?? record.exploreId,
                 incomeTagId: value.incomeTagId ?? record.incomeTagId,
               })
             }
