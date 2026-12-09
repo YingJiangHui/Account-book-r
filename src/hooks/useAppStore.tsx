@@ -86,6 +86,7 @@ export type AppStore = {
   ) => void;
   archiveLedger: (id: string) => void;
   restoreLedger: (id: string) => void;
+  deleteLedger: (id: string) => void;
   exportData: () => AppData;
   importData: (raw: unknown) => Promise<void>;
 };
@@ -361,6 +362,13 @@ const useAppStore = (): AppStore => {
     );
   };
 
+  const deleteLedger = (id: string) => {
+    if (id === MAIN_LEDGER_ID) return;
+    setLedgers((ls) => ls.filter((l) => l.id !== id));
+    setRecords((rs) => rs.filter((r) => r.ledgerId !== id));
+    if (currentLedgerId === id) setCurrentLedgerIdState(MAIN_LEDGER_ID);
+  };
+
   const exportData = () => snapshotExport();
 
   const importData = async (raw: unknown) => {
@@ -411,6 +419,7 @@ const useAppStore = (): AppStore => {
     updateLedger,
     archiveLedger,
     restoreLedger,
+    deleteLedger,
     exportData,
     importData,
   };

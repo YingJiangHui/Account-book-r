@@ -7,6 +7,7 @@ import monetaryUnit from 'lib/monetaryUnitFormat';
 import {Button} from 'components/ui/button';
 import {Dialog, DialogContent, DialogHeader, DialogTitle} from 'components/ui/dialog';
 import {Input} from 'components/ui/input';
+import ThemeColorPicker from 'component/ThemeColorPicker';
 import {cn} from 'lib/utils';
 
 type Props = {
@@ -117,22 +118,7 @@ const LedgerSwitcher: React.FC<Props> = ({className}) => {
               maxLength={16}
               onChange={(e) => setName(e.target.value)}
             />
-            <div className="grid grid-cols-4 gap-2">
-              {(Object.keys(themePresets) as ThemeKey[]).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={cn(
-                    'rounded-xl border px-2 py-3 text-sm',
-                    themeKey === key ? 'border-primary ring-2 ring-primary/30' : 'border-border'
-                  )}
-                  style={{background: themePresets[key].primarySoft, color: themePresets[key].primaryDeep}}
-                  onClick={() => setThemeKey(key)}
-                >
-                  {themePresets[key].label}
-                </button>
-              ))}
-            </div>
+            <ThemeColorPicker value={themeKey} onChange={setThemeKey} />
             <Button
               className="w-full"
               disabled={!name.trim()}

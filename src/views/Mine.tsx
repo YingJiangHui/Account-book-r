@@ -32,7 +32,7 @@ import {
   Upload,
 } from "components/icons";
 import MainTagIcon from "lib/mainTagIcon";
-import { cn } from "lib/utils";
+import ThemeColorPicker from "component/ThemeColorPicker";
 
 const Mine = () => {
   const history = useHistory();
@@ -42,6 +42,7 @@ const Mine = () => {
     updateLedger,
     archiveLedger,
     restoreLedger,
+    deleteLedger,
     exportData,
     importData,
     allRecords,
@@ -59,6 +60,7 @@ const Mine = () => {
   const [editName, setEditName] = useState("");
   const [editTheme, setEditTheme] = useState<ThemeKey>("gold");
   const [archiveId, setArchiveId] = useState<string | null>(null);
+  const [deleteLedgerId, setDeleteLedgerId] = useState<string | null>(null);
   const [importPayload, setImportPayload] = useState<unknown>(null);
   const [importError, setImportError] = useState("");
   const [mainName, setMainName] = useState("");
@@ -67,6 +69,12 @@ const Mine = () => {
   const [deleteMainId, setDeleteMainId] = useState<string | null>(null);
 
   const deleteMain = mainTags.find((tag) => tag.id === deleteMainId);
+  const deletingLedger = ledgers.find((ledger) => ledger.id === deleteLedgerId);
+  const deleteLedgerRecordCount = useMemo(() => {
+    if (!deleteLedgerId) return 0;
+    return allRecords.filter((record) => record.ledgerId === deleteLedgerId)
+      .length;
+  }, [allRecords, deleteLedgerId]);
   const deleteMainRecordCount = useMemo(() => {
     if (!deleteMainId) return 0;
     return allRecords.filter((record) => record.base === deleteMainId).length;
@@ -238,13 +246,22 @@ const Mine = () => {
                     <Pencil className="h-4 w-4" />
                   </button>
                   {ledger.id !== MAIN_LEDGER_ID ? (
-                    <button
-                      type="button"
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
-                      onClick={() => setArchiveId(ledger.id)}
-                    >
-                      <Archive className="h-4 w-4" />
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                        onClick={() => setArchiveId(ledger.id)}
+                      >
+                        <Archive className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                        onClick={() => setDeleteLedgerId(ledger.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
                   ) : null}
                 </div>
               </div>
@@ -279,10 +296,17 @@ const Mine = () => {
                   </div>
                   <button
                     type="button"
-                    className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
                     onClick={() => restoreLedger(ledger.id)}
                   >
                     <RotateCcw className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                    onClick={() => setDeleteLedgerId(ledger.id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               ))}
@@ -305,27 +329,11 @@ const Mine = () => {
             disabled={editId === MAIN_LEDGER_ID}
             onChange={(e) => setEditName(e.target.value)}
           />
-          <div className="mt-3 grid grid-cols-4 gap-2">
-            {(Object.keys(themePresets) as ThemeKey[]).map((key) => (
-              <button
-                key={key}
-                type="button"
-                className={cn(
-                  "rounded-xl border px-2 py-3 text-sm",
-                  editTheme === key
-                    ? "border-primary ring-2 ring-primary/30"
-                    : "border-border",
-                )}
-                style={{
-                  background: themePresets[key].primarySoft,
-                  color: themePresets[key].primaryDeep,
-                }}
-                onClick={() => setEditTheme(key)}
-              >
-                {themePresets[key].label}
-              </button>
-            ))}
-          </div>
+          <ThemeColorPicker
+            className="mt-3"
+            value={editTheme}
+            onChange={setEditTheme}
+          />
           <Button
             className="mt-4 w-full"
             onClick={() => {
@@ -425,6 +433,37 @@ const Mine = () => {
               }}
             >
               归档
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={Boolean(deleteLedgerId)}
+        onOpenChange={(open) => !open && setDeleteLedgerId(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              删除账本「{deletingLedger?.name}」？
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteLedgerRecordCount > 0
+                ? `将永久删除该账本及其中 ${deleteLedgerRecordCount} 条账单，不可恢复。`
+                : "将永久删除该账本，不可恢复。"}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setDeleteLedgerId(null)}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (deleteLedgerId) deleteLedger(deleteLedgerId);
+                setDeleteLedgerId(null);
+              }}
+            >
+              删除
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
