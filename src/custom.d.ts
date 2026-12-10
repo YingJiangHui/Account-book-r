@@ -41,6 +41,7 @@ type RecordItem = {
   note: string;
   createAt: string;
   ledgerId: string;
+  voucherIds: string[];
 };
 
 /** @deprecated 兼容旧组件引用，新代码用 ExploreTag / IncomeTag */

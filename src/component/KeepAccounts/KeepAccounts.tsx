@@ -15,6 +15,7 @@ import CategoryPicker from "component/KeepAccounts/components/CategoryPicker";
 import PopUpInput from "component/PopUp/PopUpInput";
 import SelectInfo from "component/KeepAccounts/components/SelectInfo";
 import OpenNotePanel from "component/KeepAccounts/components/OpenNotePanel";
+import VoucherPicker from "component/KeepAccounts/components/VoucherPicker";
 import PopUp from "component/PopUp/popUpBoxComponent/popUpRootComponent/PopUp";
 import styled from "styled-components";
 import Context from "contexts/context";
@@ -42,6 +43,7 @@ const emptyRecord: RecordItem = {
   note: "",
   createAt: "",
   ledgerId: "",
+  voucherIds: [],
 };
 
 const KeepAccounts: FC<Props> = memo((props) => {
@@ -79,6 +81,7 @@ const KeepAccounts: FC<Props> = memo((props) => {
       base: record.category === "-" ? record.base : "",
       exploreId: record.category === "-" ? record.exploreId : "",
       incomeTagId: record.category === "+" ? record.incomeTagId : "",
+      voucherIds: record.voucherIds || [],
     };
 
     if (id) {
@@ -104,7 +107,10 @@ const KeepAccounts: FC<Props> = memo((props) => {
     if (!show) return;
     setOutput("");
     if (defaultRecord) {
-      setRecord({ ...defaultRecord });
+      setRecord({
+        ...defaultRecord,
+        voucherIds: defaultRecord.voucherIds || [],
+      });
       setAmountSeed(String(defaultRecord.amount));
     } else {
       setRecord({
@@ -112,6 +118,7 @@ const KeepAccounts: FC<Props> = memo((props) => {
         base: defaultBase,
         incomeTagId: incomeTags[0]?.id || "",
         ledgerId: currentLedgerId,
+        voucherIds: [],
       });
       setAmountSeed("0");
     }
@@ -191,6 +198,12 @@ const KeepAccounts: FC<Props> = memo((props) => {
               <span>添加备注</span>
             )}
           </OpenNotePanel>
+          <div className="pb-2 pt-2">
+            <VoucherPicker
+              value={record.voucherIds || []}
+              onChange={(voucherIds) => onChange({ voucherIds })}
+            />
+          </div>
         </Options>
 
         <Pad

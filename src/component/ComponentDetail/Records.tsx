@@ -13,7 +13,7 @@ import {
 import { NavLink } from "react-router-dom";
 import monetaryUnit from "../../lib/monetaryUnitFormat";
 import Context from "contexts/context";
-import { Trash2, Wallet } from "components/icons";
+import { ImageIcon, Trash2, Wallet } from "components/icons";
 import MainTagIcon from "lib/mainTagIcon";
 
 type Props = {
@@ -145,9 +145,14 @@ const Records: FC<Props> = (props) => {
                 <Info className="info">
                   <Do>
                     <li>{recordLabel(record)}</li>
-                    <li className="done">
-                      {dayjs(record.createAt).format("HH:mm")}{" "}
-                      {record.note ? "| " + record.note : ""}
+                    <li className="done flex items-center gap-1">
+                      <span>
+                        {dayjs(record.createAt).format("HH:mm")}
+                        {record.note ? ` | ${record.note}` : ""}
+                      </span>
+                      {record.voucherIds && record.voucherIds.length > 0 ? (
+                        <ImageIcon className="h-3.5 w-3.5 shrink-0 text-muted" />
+                      ) : null}
                     </li>
                   </Do>
                   <Amount>

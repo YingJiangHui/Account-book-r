@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
 import {
+  collectVoucherIds,
+  deleteVouchers,
   getData,
   nextId,
+  pruneOrphanVouchers,
+  replaceAllData,
   saveData,
   snapshotExport,
   validateImport,
-  replaceAllData,
 } from "lib/db";
 import {
   AppData,
@@ -20,6 +23,8 @@ import {
   ThemeKey,
   normalizeExploreTag,
   normalizeMainTags,
+  normalizeRecord,
+  normalizeVoucherIds,
 } from "lib/types";
 import { applyThemeKey } from "lib/themeTokens";
 import useUpdate from "./useUpdate";
@@ -96,7 +101,7 @@ const useAppStore = (): AppStore => {
   const [tick, setTick] = useState(0);
   const data = getData();
   const [records, setRecords] = useState<RecordItem[]>(() =>
-    sortRecord(data.records),
+    sortRecord(data.records.map((r) => normalizeRecord(r))),
   );
   const [exploreTags, setExploreTags] = useState<ExploreTag[]>(() =>
     data.exploreTags.map((t) => normalizeExploreTag(t)),
@@ -155,7 +160,7 @@ const useAppStore = (): AppStore => {
     const id = nextId("recordMaxId");
     const createAt =
       record.createAt || dayjs(new Date()).format("YYYY-MM-DDTHH:mm:ss");
-    const next: RecordItem = {
+    const next = normalizeRecord({
       id,
       category: record.category,
       base: record.base || "",
@@ -165,26 +170,38 @@ const useAppStore = (): AppStore => {
       note: record.note || "",
       createAt,
       ledgerId: record.ledgerId || currentLedgerId,
-    };
+      voucherIds: normalizeVoucherIds(record.voucherIds),
+    });
     setRecords((rs) => sortRecord([...rs, next]));
   };
 
   const deleteRecord = (id: number) => {
-    setRecords((rs) => rs.filter((r) => r.id !== id));
+    setRecords((rs) => {
+      const target = rs.find((r) => r.id === id);
+      if (target?.voucherIds?.length) {
+        void deleteVouchers(target.voucherIds);
+      }
+      return rs.filter((r) => r.id !== id);
+    });
   };
 
   const updateRecord = (id: number, patch: Partial<RecordItem>) => {
     setRecords((rs) =>
       sortRecord(
-        rs.map((r) =>
-          r.id === id
-            ? {
-                ...r,
-                ...patch,
-                id,
-              }
-            : r,
-        ),
+        rs.map((r) => {
+          if (r.id !== id) return r;
+          const next = normalizeRecord({
+            ...r,
+            ...patch,
+            id,
+          });
+          if (patch.voucherIds) {
+            const keep = new Set(next.voucherIds);
+            const removed = (r.voucherIds || []).filter((vid) => !keep.has(vid));
+            if (removed.length) void deleteVouchers(removed);
+          }
+          return next;
+        }),
       ),
     );
   };
@@ -365,7 +382,13 @@ const useAppStore = (): AppStore => {
   const deleteLedger = (id: string) => {
     if (id === MAIN_LEDGER_ID) return;
     setLedgers((ls) => ls.filter((l) => l.id !== id));
-    setRecords((rs) => rs.filter((r) => r.ledgerId !== id));
+    setRecords((rs) => {
+      const removedIds = rs
+        .filter((r) => r.ledgerId === id)
+        .flatMap((r) => r.voucherIds || []);
+      if (removedIds.length) void deleteVouchers(removedIds);
+      return rs.filter((r) => r.ledgerId !== id);
+    });
     if (currentLedgerId === id) setCurrentLedgerIdState(MAIN_LEDGER_ID);
   };
 
@@ -374,7 +397,8 @@ const useAppStore = (): AppStore => {
   const importData = async (raw: unknown) => {
     const next = validateImport(raw);
     await replaceAllData(next);
-    setRecords(sortRecord(next.records));
+    await pruneOrphanVouchers(collectVoucherIds(next));
+    setRecords(sortRecord(next.records.map((r) => normalizeRecord(r))));
     setExploreTags(next.exploreTags.map((t) => normalizeExploreTag(t)));
     setIncomeTags(next.incomeTags.map((t) => ({ ...t })));
     setMainTags(normalizeMainTags(next.mainTags).map((tag) => ({ ...tag })));

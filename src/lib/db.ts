@@ -5,18 +5,18 @@ import {
   DEFAULT_INCOME_TAGS,
   DEFAULT_MAIN_LEDGER,
   ExploreTag,
-  IncomeTag,
-  Ledger,
   MAIN_LEDGER_ID,
-  RecordItem,
   BaseCategory,
   normalizeExploreTag,
   normalizeMainTags,
+  normalizeRecord,
+  normalizeVoucherIds,
 } from "./types";
 
 const DB_NAME = "account-book";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE = "kv";
+const VOUCHER_STORE = "vouchers";
 
 type LegacyTag = {
   id: number;
@@ -45,6 +45,9 @@ function openDb(): Promise<IDBDatabase> {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) {
         db.createObjectStore(STORE);
+      }
+      if (!db.objectStoreNames.contains(VOUCHER_STORE)) {
+        db.createObjectStore(VOUCHER_STORE);
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -200,17 +203,18 @@ function migrateFromLocalStorage(): AppData {
     const tag = tagById.get(r.tagIndex);
     if (r.category === "+") {
       const incomeTagId = tag ? ensureIncome(tag.text) : data.incomeTags[0].id;
-      return {
+      return normalizeRecord({
         id: r.id,
         category: "+",
-        base: "" as BaseCategory,
+        base: "",
         exploreId: "",
         incomeTagId,
         amount: r.amount,
         note: r.note || "",
         createAt: r.createAt,
         ledgerId: MAIN_LEDGER_ID,
-      };
+        voucherIds: [],
+      });
     }
 
     let base: BaseCategory = "";
@@ -224,7 +228,7 @@ function migrateFromLocalStorage(): AppData {
       }
     }
 
-    return {
+    return normalizeRecord({
       id: r.id,
       category: "-",
       base,
@@ -234,7 +238,8 @@ function migrateFromLocalStorage(): AppData {
       note: r.note || "",
       createAt: r.createAt,
       ledgerId: MAIN_LEDGER_ID,
-    };
+      voucherIds: [],
+    });
   });
 
   data.meta.recordMaxId = Math.max(
@@ -270,14 +275,15 @@ function migrateExploreTagsV2(data: AppData): AppData {
 
   const exploreTags = tags.map((tag) => normalizeExploreTag(tag));
   const records = data.records.map((record) => {
-    const sub = record.exploreId
-      ? exploreTags.find((tag) => tag.id === record.exploreId)
+    const normalized = normalizeRecord(record);
+    const sub = normalized.exploreId
+      ? exploreTags.find((tag) => tag.id === normalized.exploreId)
       : undefined;
-    let base = record.base === "探索" ? "其他" : record.base;
+    let base = normalized.base === "探索" ? "其他" : normalized.base;
     if (!base && sub) {
       base = sub.parent;
     }
-    return { ...record, base };
+    return { ...normalized, base };
   });
 
   return {
@@ -294,12 +300,97 @@ function migrateExploreTagsV2(data: AppData): AppData {
   };
 }
 
+export async function putVoucher(id: string, blob: Blob): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(VOUCHER_STORE, "readwrite");
+    const store = tx.objectStore(VOUCHER_STORE);
+    const req = store.put(blob, id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function getVoucher(id: string): Promise<Blob | undefined> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(VOUCHER_STORE, "readonly");
+    const store = tx.objectStore(VOUCHER_STORE);
+    const req = store.get(id);
+    req.onsuccess = () => resolve(req.result as Blob | undefined);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function deleteVoucher(id: string): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(VOUCHER_STORE, "readwrite");
+    const store = tx.objectStore(VOUCHER_STORE);
+    const req = store.delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function deleteVouchers(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(VOUCHER_STORE, "readwrite");
+    const store = tx.objectStore(VOUCHER_STORE);
+    ids.forEach((id) => store.delete(id));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function listVoucherIds(): Promise<string[]> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(VOUCHER_STORE, "readonly");
+    const store = tx.objectStore(VOUCHER_STORE);
+    const req = store.getAllKeys();
+    req.onsuccess = () =>
+      resolve((req.result as IDBValidKey[]).map((key) => String(key)));
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function clearVouchers(): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(VOUCHER_STORE, "readwrite");
+    const store = tx.objectStore(VOUCHER_STORE);
+    const req = store.clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function pruneOrphanVouchers(
+  keepIds: Iterable<string>,
+): Promise<void> {
+  const keep = new Set(keepIds);
+  const existing = await listVoucherIds();
+  const orphans = existing.filter((id) => !keep.has(id));
+  await deleteVouchers(orphans);
+}
+
+export function collectVoucherIds(data: AppData): string[] {
+  const ids: string[] = [];
+  data.records.forEach((record) => {
+    normalizeVoucherIds(record.voucherIds).forEach((id) => ids.push(id));
+  });
+  return Array.from(new Set(ids));
+}
+
 export async function initDb(): Promise<AppData> {
   const existing = await idbGet<AppData>("appData");
   if (existing && existing.version === 2 && Array.isArray(existing.records)) {
     memory = migrateExploreTagsV2({
       ...existing,
-      records: existing.records.map((r) => ({ ...r })),
+      records: existing.records.map((r) => normalizeRecord(r)),
       ledgers: existing.ledgers.map((l) => ({ ...l })),
       exploreTags: existing.exploreTags.map((t) => normalizeExploreTag(t)),
       incomeTags: existing.incomeTags.map((t) => ({ ...t })),
@@ -307,6 +398,7 @@ export async function initDb(): Promise<AppData> {
       meta: { ...existing.meta },
     });
     await persist(memory);
+    await pruneOrphanVouchers(collectVoucherIds(memory));
     return memory;
   }
 
@@ -326,7 +418,7 @@ export function getData(): AppData {
 export async function saveData(next: AppData): Promise<void> {
   memory = {
     ...next,
-    records: next.records.map((r) => ({ ...r })),
+    records: next.records.map((r) => normalizeRecord(r)),
     ledgers: next.ledgers.map((l) => ({ ...l })),
     exploreTags: next.exploreTags.map((t) => normalizeExploreTag(t)),
     incomeTags: next.incomeTags.map((t) => ({ ...t })),
@@ -359,7 +451,7 @@ export function snapshotExport(): AppData {
   const data = getData();
   return {
     version: 2,
-    records: data.records.map((r) => ({ ...r })),
+    records: data.records.map((r) => normalizeRecord(r)),
     ledgers: data.ledgers.map((l) => ({ ...l })),
     exploreTags: data.exploreTags.map((t) => normalizeExploreTag(t)),
     incomeTags: data.incomeTags.map((t) => ({ ...t })),
@@ -404,7 +496,7 @@ export function validateImport(raw: unknown): AppData {
   }
   return {
     version: 2,
-    records: data.records.map((r) => ({ ...r })),
+    records: data.records.map((r) => normalizeRecord(r as any)),
     ledgers: data.ledgers.map((l) => ({ ...l })),
     exploreTags: data.exploreTags.map((t) =>
       normalizeExploreTag(t as ExploreTag),

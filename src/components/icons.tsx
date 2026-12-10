@@ -151,6 +151,14 @@ export const Trash2 = (props: IconProps) => (
   </svg>
 );
 
+export const ImageIcon = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" width="1em" height="1em" {...base} {...props}>
+    <rect width="18" height="18" x="3" y="3" rx="2" />
+    <circle cx="9" cy="9" r="2" />
+    <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+  </svg>
+);
+
 export const Download = (props: IconProps) => (
   <svg viewBox="0 0 24 24" width="1em" height="1em" {...base} {...props}>
     <path d="M12 3v12" />

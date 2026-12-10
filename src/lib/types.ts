@@ -44,7 +44,37 @@ export type RecordItem = {
   note: string;
   createAt: string;
   ledgerId: string;
+  /** 凭证图片 id 列表，Blob 存 IndexedDB vouchers */
+  voucherIds: string[];
 };
+
+export const MAX_VOUCHERS_PER_RECORD = 3;
+
+export function normalizeVoucherIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const ids = raw
+    .filter((id): id is string => typeof id === "string" && Boolean(id))
+    .slice(0, MAX_VOUCHERS_PER_RECORD);
+  return Array.from(new Set(ids));
+}
+
+export function normalizeRecord(
+  raw: Partial<RecordItem> &
+    Pick<RecordItem, "id" | "category" | "amount" | "createAt" | "ledgerId">,
+): RecordItem {
+  return {
+    id: raw.id,
+    category: raw.category,
+    base: raw.base || "",
+    exploreId: raw.exploreId || "",
+    incomeTagId: raw.incomeTagId || "",
+    amount: raw.amount,
+    note: raw.note || "",
+    createAt: raw.createAt,
+    ledgerId: raw.ledgerId,
+    voucherIds: normalizeVoucherIds(raw.voucherIds),
+  };
+}
 
 export type AppMeta = {
   recordMaxId: number;

@@ -33,6 +33,13 @@ import {
 } from "components/icons";
 import MainTagIcon from "lib/mainTagIcon";
 import ThemeColorPicker from "component/ThemeColorPicker";
+import {
+  applyBackup,
+  BackupPayload,
+  buildBackupZipBlob,
+  downloadBlob,
+  parseBackupFile,
+} from "lib/backupZip";
 
 const Mine = () => {
   const history = useHistory();
@@ -43,8 +50,6 @@ const Mine = () => {
     archiveLedger,
     restoreLedger,
     deleteLedger,
-    exportData,
-    importData,
     allRecords,
     getAmount,
     categoryRecords,
@@ -61,8 +66,11 @@ const Mine = () => {
   const [editTheme, setEditTheme] = useState<ThemeKey>("gold");
   const [archiveId, setArchiveId] = useState<string | null>(null);
   const [deleteLedgerId, setDeleteLedgerId] = useState<string | null>(null);
-  const [importPayload, setImportPayload] = useState<unknown>(null);
+  const [importPayload, setImportPayload] = useState<BackupPayload | null>(
+    null,
+  );
   const [importError, setImportError] = useState("");
+  const [exporting, setExporting] = useState(false);
   const [mainName, setMainName] = useState("");
   const [editMainId, setEditMainId] = useState<string | null>(null);
   const [editMainName, setEditMainName] = useState("");
@@ -92,28 +100,31 @@ const Mine = () => {
     return getAmount(categoryRecords(rs)["-"]);
   };
 
-  const onExport = () => {
-    const data = exportData();
-    const blob = new Blob([JSON.stringify(data, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `账簿备份-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const onExport = async () => {
+    setExporting(true);
+    try {
+      const blob = await buildBackupZipBlob();
+      downloadBlob(
+        blob,
+        `账簿备份-${new Date().toISOString().slice(0, 10)}.zip`,
+      );
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : "导出失败");
+      throw error;
+    } finally {
+      setExporting(false);
+    }
   };
 
   const onPickImport = async (file: File) => {
     try {
-      const text = await file.text();
-      const raw = JSON.parse(text);
-      setImportPayload(raw);
+      const payload = await parseBackupFile(file);
+      setImportPayload(payload);
       setImportError("");
-    } catch {
-      setImportError("无法读取该文件");
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : "无法读取该文件");
       setImportPayload(null);
+      throw error;
     }
   };
 
@@ -123,9 +134,13 @@ const Mine = () => {
         <section className="rounded-2xl border border-border bg-card p-4">
           <h2 className="mb-3 text-base font-semibold">数据</h2>
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={onExport}>
+            <Button
+              variant="secondary"
+              disabled={exporting}
+              onClick={() => void onExport()}
+            >
               <Download className="h-4 w-4" />
-              导出
+              {exporting ? "导出中…" : "导出"}
             </Button>
             <Button
               variant="secondary"
@@ -138,7 +153,7 @@ const Mine = () => {
           <input
             ref={fileRef}
             type="file"
-            accept="application/json,.json"
+            accept="application/zip,.zip,application/json,.json"
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -477,7 +492,10 @@ const Mine = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>用文件覆盖当前数据？</AlertDialogTitle>
             <AlertDialogDescription>
-              导入会替换现有账单、标签和账本，请确认已导出备份。
+              导入会替换现有账单、标签、账本和凭证图片，请确认已导出备份。
+              {importPayload
+                ? `（含 ${importPayload.vouchers.size} 张凭证）`
+                : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -487,12 +505,14 @@ const Mine = () => {
             <AlertDialogAction
               onClick={async () => {
                 try {
-                  await importData(importPayload);
+                  if (!importPayload) return;
+                  await applyBackup(importPayload);
                   setImportPayload(null);
                   window.location.reload();
                 } catch (e) {
                   setImportError(e instanceof Error ? e.message : "导入失败");
                   setImportPayload(null);
+                  throw e;
                 }
               }}
             >
