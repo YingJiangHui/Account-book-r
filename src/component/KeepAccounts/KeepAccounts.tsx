@@ -21,8 +21,25 @@ import styled from "styled-components";
 import Context from "contexts/context";
 import { BaseCategory } from "lib/types";
 
-const Options = styled.div`
-  padding: 16px 16px 0 16px;
+const Shell = styled.div`
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: min(92vh, 760px);
+  flex: 1 1 auto;
+`;
+
+const ScrollBody = styled.div`
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 16px 8px;
+`;
+
+const PadWrap = styled.div`
+  flex: 0 0 auto;
 `;
 
 type Props = {
@@ -135,83 +152,87 @@ const KeepAccounts: FC<Props> = memo((props) => {
           isVisible(value);
         }}
       >
-        <Options>
-          <Close onClick={() => isVisible(false)} />
-          <SelectInfo
-            category={record.category}
-            defaultDate={record.createAt}
-            onChangeCategory={(value: Category) => {
-              if (value === "+") {
-                onChange({
-                  category: value,
-                  base: "",
-                  exploreId: "",
-                  incomeTagId: incomeTags[0]?.id || "",
-                });
-              } else {
-                onChange({
-                  category: value,
-                  base: defaultBase,
-                  exploreId: "",
-                  incomeTagId: "",
-                });
-              }
-            }}
-            onChangeDate={(value: string) => {
-              onChange({ createAt: value });
-            }}
-          />
-          <Output
-            key={panelKey}
-            defaultValue={amountSeed}
-            onSubmit={onSubmit}
-            onChange={(value: number) => {
-              setOutput("");
-              onChange({ amount: value });
-            }}
-            value={output}
-          />
-          <CategoryPicker
-            category={record.category}
-            base={record.base}
-            exploreId={record.exploreId}
-            incomeTagId={record.incomeTagId}
-            onChange={(value) =>
-              onChange({
-                base: (value.base as BaseCategory | undefined) ?? record.base,
-                exploreId: value.exploreId ?? record.exploreId,
-                incomeTagId: value.incomeTagId ?? record.incomeTagId,
-              })
-            }
-          />
-
-          <OpenNotePanel
-            onClick={() => {
-              setVisibleRemark(true);
-            }}
-          >
-            {record.note ? (
-              <>
-                <span>修改</span>：{record.note}
-              </>
-            ) : (
-              <span>添加备注</span>
-            )}
-          </OpenNotePanel>
-          <div className="pb-2 pt-2">
-            <VoucherPicker
-              value={record.voucherIds || []}
-              onChange={(voucherIds) => onChange({ voucherIds })}
+        <Shell>
+          <ScrollBody>
+            <Close onClick={() => isVisible(false)} />
+            <SelectInfo
+              category={record.category}
+              defaultDate={record.createAt}
+              onChangeCategory={(value: Category) => {
+                if (value === "+") {
+                  onChange({
+                    category: value,
+                    base: "",
+                    exploreId: "",
+                    incomeTagId: incomeTags[0]?.id || "",
+                  });
+                } else {
+                  onChange({
+                    category: value,
+                    base: defaultBase,
+                    exploreId: "",
+                    incomeTagId: "",
+                  });
+                }
+              }}
+              onChangeDate={(value: string) => {
+                onChange({ createAt: value });
+              }}
             />
-          </div>
-        </Options>
+            <Output
+              key={panelKey}
+              defaultValue={amountSeed}
+              onSubmit={onSubmit}
+              onChange={(value: number) => {
+                setOutput("");
+                onChange({ amount: value });
+              }}
+              value={output}
+            />
+            <CategoryPicker
+              category={record.category}
+              base={record.base}
+              exploreId={record.exploreId}
+              incomeTagId={record.incomeTagId}
+              onChange={(value) =>
+                onChange({
+                  base: (value.base as BaseCategory | undefined) ?? record.base,
+                  exploreId: value.exploreId ?? record.exploreId,
+                  incomeTagId: value.incomeTagId ?? record.incomeTagId,
+                })
+              }
+            />
 
-        <Pad
-          value={record.amount}
-          className={record.category === "+" ? "special" : "base"}
-          category={record.category}
-          onChange={(value: string) => setOutput(value)}
-        />
+            <OpenNotePanel
+              onClick={() => {
+                setVisibleRemark(true);
+              }}
+            >
+              {record.note ? (
+                <>
+                  <span>修改</span>：{record.note}
+                </>
+              ) : (
+                <span>添加备注</span>
+              )}
+            </OpenNotePanel>
+            <div className="pb-2 pt-1">
+              <VoucherPicker
+                value={record.voucherIds || []}
+                onChange={(voucherIds) => onChange({ voucherIds })}
+              />
+            </div>
+          </ScrollBody>
+
+          <PadWrap>
+            <Pad
+              value={record.amount}
+              className={record.category === "+" ? "special" : "base"}
+              category={record.category}
+              onChange={(value: string) => setOutput(value)}
+            />
+          </PadWrap>
+        </Shell>
       </PopUp>
 
       <PopUpInput

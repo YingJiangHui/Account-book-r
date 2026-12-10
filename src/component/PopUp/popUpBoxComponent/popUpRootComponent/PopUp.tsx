@@ -5,7 +5,11 @@ import "../../../../style/animation.scss";
 import cn from "classnames";
 import Cover from "component/PopUp/popUpBoxComponent/popUpRootComponent/Cover";
 
-const Wrapper = styled.div``;
+const Wrapper = styled.div`
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+`;
 const Container = styled.div`
   width: 100%;
   max-width: 500px;
@@ -17,7 +21,10 @@ const Container = styled.div`
   left: 0;
   right: 0;
   box-sizing: border-box;
-  overflow-x: hidden;
+  overflow: hidden;
+  max-height: min(92vh, 760px);
+  display: flex;
+  flex-direction: column;
 `;
 type Props = {
   show: boolean;

@@ -44,6 +44,66 @@ type Props = {
   }) => void;
 };
 
+type MainTagButtonProps = {
+  id: string;
+  name: string;
+  selected: boolean;
+  onSelect: () => void;
+  onLongPress: () => void;
+};
+
+const MainTagButton: FC<MainTagButtonProps> = ({
+  id,
+  name,
+  selected,
+  onSelect,
+  onLongPress,
+}) => {
+  const timerRef = useRef<number | null>(null);
+  const longPressedRef = useRef(false);
+
+  const clearTimer = () => {
+    if (timerRef.current != null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      className={cn(
+        "flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border text-xs select-none",
+        selected
+          ? "border-primary bg-primary text-white"
+          : "border-border bg-[#f7f4ec] text-muted",
+      )}
+      onPointerDown={() => {
+        longPressedRef.current = false;
+        clearTimer();
+        timerRef.current = window.setTimeout(() => {
+          longPressedRef.current = true;
+          onLongPress();
+        }, LONG_PRESS_MS);
+      }}
+      onPointerUp={clearTimer}
+      onPointerLeave={clearTimer}
+      onPointerCancel={clearTimer}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onLongPress();
+      }}
+      onClick={() => {
+        if (longPressedRef.current) return;
+        onSelect();
+      }}
+    >
+      <MainTagIcon id={id} className="h-4 w-4" />
+      <span className="max-w-full truncate px-0.5 text-[11px]">{name}</span>
+    </button>
+  );
+};
+
 type SubTagChipProps = {
   tag: ExploreTag;
   selected: boolean;
@@ -57,45 +117,17 @@ const SubTagChip: FC<SubTagChipProps> = ({
   onSelect,
   onDeleteRequest,
 }) => {
-  const timerRef = useRef<number | null>(null);
-  const longPressedRef = useRef(false);
-
-  const clearTimer = () => {
-    if (timerRef.current != null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  };
-
   return (
     <div className="relative select-none">
       <button
         type="button"
         className={cn(
-          "w-full rounded-xl border px-2 py-2 text-xs",
+          "w-full rounded-xl border px-2 py-2.5 text-xs",
           selected
             ? "border-primary bg-primary-soft text-primary-deep"
             : "border-border bg-card text-foreground",
         )}
-        onPointerDown={() => {
-          longPressedRef.current = false;
-          clearTimer();
-          timerRef.current = window.setTimeout(() => {
-            longPressedRef.current = true;
-            onDeleteRequest();
-          }, LONG_PRESS_MS);
-        }}
-        onPointerUp={clearTimer}
-        onPointerLeave={clearTimer}
-        onPointerCancel={clearTimer}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          onDeleteRequest();
-        }}
-        onClick={() => {
-          if (longPressedRef.current) return;
-          onSelect();
-        }}
+        onClick={onSelect}
       >
         {tag.text}
       </button>
@@ -133,35 +165,61 @@ const CategoryPicker: FC<Props> = ({
     findExploreTag,
     findMainTag,
   } = useContext(Context);
-  const [activeParent, setActiveParent] = useState<string | null>(base || null);
+  const [subDialogParent, setSubDialogParent] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [pendingDelete, setPendingDelete] = useState<ExploreTag | null>(null);
 
   useEffect(() => {
-    if (base) {
-      setActiveParent(base);
-      return;
+    if (!subDialogParent) return;
+    if (!mainTags.some((tag) => tag.id === subDialogParent)) {
+      setSubDialogParent(null);
     }
-    if (exploreId) {
-      setActiveParent(findExploreTag(exploreId)?.parent || null);
-      return;
-    }
-  }, [base, exploreId, findExploreTag]);
+  }, [mainTags, subDialogParent]);
 
   const parentTags = useMemo(
     () =>
-      activeParent ? exploreTags.filter((t) => t.parent === activeParent) : [],
-    [exploreTags, activeParent],
+      subDialogParent
+        ? exploreTags.filter((t) => t.parent === subDialogParent)
+        : [],
+    [exploreTags, subDialogParent],
   );
+
+  const selectedSub = exploreId ? findExploreTag(exploreId) : undefined;
 
   const linkedCount = useMemo(() => {
     if (!pendingDelete) return 0;
     return allRecords.filter((r) => r.exploreId === pendingDelete.id).length;
   }, [allRecords, pendingDelete]);
 
-  const requestDelete = (tag: ExploreTag) => {
-    setPendingDelete(tag);
+  const openSubDialog = (parentId: string) => {
+    const keepExplore =
+      exploreId && findExploreTag(exploreId)?.parent === parentId
+        ? exploreId
+        : "";
+    onChange({ base: parentId, exploreId: keepExplore, incomeTagId: "" });
+    setSubDialogParent(parentId);
+  };
+
+  const selectBase = (id: string) => {
+    const nextBase = base === id ? "" : id;
+    if (!nextBase) {
+      onChange({ base: "", exploreId: "", incomeTagId: "" });
+      return;
+    }
+    const keepExplore =
+      exploreId && findExploreTag(exploreId)?.parent === nextBase
+        ? exploreId
+        : "";
+    onChange({ base: nextBase, exploreId: keepExplore, incomeTagId: "" });
+  };
+
+  const selectSubTag = (tag: ExploreTag) => {
+    onChange({
+      base: tag.parent,
+      exploreId: exploreId === tag.id ? "" : tag.id,
+      incomeTagId: "",
+    });
   };
 
   const confirmDelete = () => {
@@ -174,16 +232,20 @@ const CategoryPicker: FC<Props> = ({
     setPendingDelete(null);
   };
 
+  const parentName = subDialogParent
+    ? findMainTag(subDialogParent)?.name || subDialogParent
+    : "";
+
   if (category === "+") {
     return (
-      <div className="mb-1 mt-1 space-y-3 pt-1 select-none">
+      <div className="mb-1 mt-1 space-y-2 pt-1 select-none">
         <div className="grid grid-cols-4 gap-2">
           {incomeTags.map((tag) => (
             <button
               key={tag.id}
               type="button"
               className={cn(
-                "flex h-16 flex-col items-center justify-center rounded-xl border text-xs",
+                "flex h-14 flex-col items-center justify-center rounded-xl border text-xs",
                 incomeTagId === tag.id
                   ? "border-primary bg-primary text-white"
                   : "border-border bg-[#f7f4ec] text-muted",
@@ -197,10 +259,10 @@ const CategoryPicker: FC<Props> = ({
           ))}
           <button
             type="button"
-            className="flex h-16 flex-col items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted"
+            className="flex h-14 flex-col items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted"
             onClick={() => setAddOpen(true)}
           >
-            <Plus className="mb-1 h-4 w-4" />
+            <Plus className="mb-0.5 h-4 w-4" />
             添加
           </button>
         </div>
@@ -232,79 +294,75 @@ const CategoryPicker: FC<Props> = ({
     );
   }
 
-  const selectBase = (id: string) => {
-    const nextBase = base === id && activeParent === id ? "" : id;
-    if (!nextBase) {
-      setActiveParent(null);
-      onChange({ base: "", exploreId: "", incomeTagId: "" });
-      return;
-    }
-    setActiveParent(nextBase);
-    const keepExplore =
-      exploreId && findExploreTag(exploreId)?.parent === nextBase
-        ? exploreId
-        : "";
-    onChange({ base: nextBase, exploreId: keepExplore, incomeTagId: "" });
-  };
-
-  const selectSubTag = (tag: ExploreTag) => {
-    onChange({
-      base: tag.parent,
-      exploreId: exploreId === tag.id ? "" : tag.id,
-      incomeTagId: "",
-    });
-    setActiveParent(tag.parent);
-  };
-
-  const parentTag = activeParent ? findMainTag(activeParent) : undefined;
-  const parentName = parentTag ? parentTag.name : "";
-
   return (
-    <div className="mb-1 mt-1 space-y-3 pb-1 pt-1 select-none">
-      <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="mb-1 mt-1 space-y-1.5 pb-1 pt-1 select-none">
+      <div className="flex gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {mainTags.map((item) => (
-          <button
+          <MainTagButton
             key={item.id}
-            type="button"
-            className={cn(
-              "flex h-16 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border text-xs",
-              base === item.id || activeParent === item.id
-                ? "border-primary bg-primary text-white"
-                : "border-border bg-[#f7f4ec] text-muted",
-            )}
-            onClick={() => selectBase(item.id)}
-          >
-            <MainTagIcon id={item.id} />
-            <span className="max-w-full truncate px-1">{item.name}</span>
-          </button>
+            id={item.id}
+            name={item.name}
+            selected={base === item.id}
+            onSelect={() => selectBase(item.id)}
+            onLongPress={() => openSubDialog(item.id)}
+          />
         ))}
       </div>
+      <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] text-muted">
+        <span>长按主标签选择子标签</span>
+        {selectedSub ? (
+          <span className="inline-flex max-w-[55%] items-center gap-1 rounded-full border border-primary/30 bg-primary-soft px-2 py-0.5 text-primary-deep">
+            <button
+              type="button"
+              className="min-w-0 truncate"
+              onClick={() => openSubDialog(selectedSub.parent)}
+            >
+              {selectedSub.text}
+            </button>
+            <button
+              type="button"
+              aria-label="清除子标签"
+              className="shrink-0"
+              onClick={() => onChange({ exploreId: "" })}
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </span>
+        ) : null}
+      </div>
 
-      {activeParent ? (
-        <div className="rounded-2xl border border-border bg-card p-3">
-          <div className="mb-2 text-xs text-muted">
-            {`选择「${parentName}」的子标签（可选）`}
-          </div>
+      <Dialog
+        open={Boolean(subDialogParent)}
+        onOpenChange={(open) => !open && setSubDialogParent(null)}
+      >
+        <DialogContent className="max-h-[70vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>选择「{parentName}」子标签</DialogTitle>
+          </DialogHeader>
+          <p className="mb-2 text-xs text-muted">可选；再点一次可取消选中</p>
           <div className="grid grid-cols-3 gap-3">
             {parentTags.map((tag) => (
               <SubTagChip
                 key={tag.id}
                 tag={tag}
                 selected={exploreId === tag.id}
-                onSelect={() => selectSubTag(tag)}
-                onDeleteRequest={() => requestDelete(tag)}
+                onSelect={() => {
+                  selectSubTag(tag);
+                  setSubDialogParent(null);
+                }}
+                onDeleteRequest={() => setPendingDelete(tag)}
               />
             ))}
             <button
               type="button"
-              className="rounded-xl border border-dashed border-border px-2 py-2 text-xs text-muted"
+              className="rounded-xl border border-dashed border-border px-2 py-2.5 text-xs text-muted"
               onClick={() => setAddOpen(true)}
             >
               + 添加
             </button>
           </div>
-        </div>
-      ) : null}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
@@ -318,13 +376,14 @@ const CategoryPicker: FC<Props> = ({
           />
           <Button
             className="mt-3 w-full"
-            disabled={!newName.trim() || !activeParent}
+            disabled={!newName.trim() || !subDialogParent}
             onClick={() => {
-              if (!activeParent) return;
-              const tag = createExploreTag(newName.trim(), activeParent);
+              if (!subDialogParent) return;
+              const tag = createExploreTag(newName.trim(), subDialogParent);
               selectSubTag(tag);
               setNewName("");
               setAddOpen(false);
+              setSubDialogParent(null);
             }}
           >
             保存

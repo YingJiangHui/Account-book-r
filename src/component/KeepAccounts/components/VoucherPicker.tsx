@@ -1,5 +1,5 @@
 import React, { FC, useEffect, useRef, useState } from "react";
-import { Plus, X } from "components/icons";
+import { ImageIcon, Plus, X } from "components/icons";
 import { compressImage, createVoucherId } from "lib/compressImage";
 import { deleteVoucher, getVoucher, putVoucher } from "lib/db";
 import { MAX_VOUCHERS_PER_RECORD } from "lib/types";
@@ -10,6 +10,8 @@ type Props = {
   onChange: (ids: string[]) => void;
   readOnly?: boolean;
   className?: string;
+  /** 紧凑行内模式，用于记账弹层 */
+  compact?: boolean;
 };
 
 const VoucherPicker: FC<Props> = ({
@@ -17,6 +19,7 @@ const VoucherPicker: FC<Props> = ({
   onChange,
   readOnly = false,
   className,
+  compact = false,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [previews, setPreviews] = useState<Record<string, string>>({});
@@ -79,15 +82,32 @@ const VoucherPicker: FC<Props> = ({
     onChange(value.filter((item) => item !== id));
   };
 
+  const thumbClass = compact ? "h-9 w-9" : "h-16 w-16";
+
   return (
-    <div className={cn("space-y-2", className)}>
-      <div className="flex items-center justify-between text-xs text-muted">
-        <span>凭证图片（最多 {MAX_VOUCHERS_PER_RECORD} 张）</span>
-        {busy ? <span>压缩中…</span> : null}
-      </div>
-      <div className="flex flex-wrap gap-2">
+    <div className={cn(compact ? "space-y-0" : "space-y-2", className)}>
+      {!compact ? (
+        <div className="flex items-center justify-between text-xs text-muted">
+          <span>凭证图片（最多 {MAX_VOUCHERS_PER_RECORD} 张）</span>
+          {busy ? <span>压缩中…</span> : null}
+        </div>
+      ) : null}
+      <div className={cn("flex flex-wrap items-center", compact ? "gap-1.5" : "gap-2")}>
+        {compact && !readOnly ? (
+          <span className="mr-0.5 inline-flex items-center gap-1 text-xs text-muted">
+            <ImageIcon className="h-3.5 w-3.5" />
+            凭证
+            {busy ? "…" : ""}
+          </span>
+        ) : null}
         {value.map((id) => (
-          <div key={id} className="relative h-16 w-16 overflow-hidden rounded-xl border border-border bg-card">
+          <div
+            key={id}
+            className={cn(
+              "relative overflow-hidden rounded-lg border border-border bg-card",
+              thumbClass,
+            )}
+          >
             <button
               type="button"
               className="h-full w-full"
@@ -109,10 +129,10 @@ const VoucherPicker: FC<Props> = ({
               <button
                 type="button"
                 aria-label="删除凭证"
-                className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-card text-muted shadow-sm"
+                className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-muted shadow-sm"
                 onClick={() => void onRemove(id)}
               >
-                <X className="h-3 w-3" />
+                <X className="h-2.5 w-2.5" />
               </button>
             ) : null}
           </div>
@@ -121,11 +141,16 @@ const VoucherPicker: FC<Props> = ({
           <button
             type="button"
             disabled={busy}
-            className="flex h-16 w-16 flex-col items-center justify-center rounded-xl border border-dashed border-border text-muted"
+            className={cn(
+              "flex flex-col items-center justify-center rounded-lg border border-dashed border-border text-muted",
+              thumbClass,
+            )}
             onClick={() => inputRef.current?.click()}
           >
-            <Plus className="h-4 w-4" />
-            <span className="mt-0.5 text-[10px]">添加</span>
+            <Plus className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+            {!compact ? (
+              <span className="mt-0.5 text-[10px]">添加</span>
+            ) : null}
           </button>
         ) : null}
       </div>
