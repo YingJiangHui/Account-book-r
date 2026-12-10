@@ -92,25 +92,28 @@ const VoucherPicker: FC<Props> = ({
           {busy ? <span>压缩中…</span> : null}
         </div>
       ) : null}
-      <div className={cn("flex flex-wrap items-center", compact ? "gap-1.5" : "gap-2")}>
+      <div
+        className={cn(
+          "flex flex-wrap items-start",
+          compact ? "gap-1.5" : "gap-2",
+          !readOnly ? "pr-1 pt-1" : "",
+        )}
+      >
         {compact && !readOnly ? (
-          <span className="mr-0.5 inline-flex items-center gap-1 text-xs text-muted">
+          <span className="mr-0.5 inline-flex h-9 items-center gap-1 text-xs text-muted">
             <ImageIcon className="h-3.5 w-3.5" />
             凭证
             {busy ? "…" : ""}
           </span>
         ) : null}
         {value.map((id) => (
-          <div
-            key={id}
-            className={cn(
-              "relative overflow-hidden rounded-lg border border-border bg-card",
-              thumbClass,
-            )}
-          >
+          <div key={id} className="relative shrink-0">
             <button
               type="button"
-              className="h-full w-full"
+              className={cn(
+                "block overflow-hidden rounded-lg border border-border bg-card",
+                thumbClass,
+              )}
               onClick={() => setPreviewId(id)}
             >
               {previews[id] ? (
@@ -129,10 +132,10 @@ const VoucherPicker: FC<Props> = ({
               <button
                 type="button"
                 aria-label="删除凭证"
-                className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-muted shadow-sm"
+                className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-card text-muted shadow-sm"
                 onClick={() => void onRemove(id)}
               >
-                <X className="h-2.5 w-2.5" />
+                <X className="h-3 w-3" />
               </button>
             ) : null}
           </div>
@@ -142,7 +145,7 @@ const VoucherPicker: FC<Props> = ({
             type="button"
             disabled={busy}
             className={cn(
-              "flex flex-col items-center justify-center rounded-lg border border-dashed border-border text-muted",
+              "flex shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-border text-muted",
               thumbClass,
             )}
             onClick={() => inputRef.current?.click()}

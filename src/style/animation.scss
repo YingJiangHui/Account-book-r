@@ -27,6 +27,14 @@
   overflow-x: hidden;
 }
 
+.popUp--full {
+  top: 0;
+  height: 100%;
+  max-height: 100vh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
 .fade {
   z-index: 8;
 }

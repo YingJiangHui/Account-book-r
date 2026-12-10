@@ -24,9 +24,17 @@ import { BaseCategory } from "lib/types";
 const Shell = styled.div`
   display: flex;
   flex-direction: column;
+  height: 100%;
   min-height: 0;
-  max-height: min(92vh, 760px);
   flex: 1 1 auto;
+`;
+
+const HeaderBar = styled.div`
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  padding: 12px 16px 4px;
+  background: #fff;
 `;
 
 const ScrollBody = styled.div`
@@ -35,7 +43,7 @@ const ScrollBody = styled.div`
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 16px 16px 8px;
+  padding: 4px 16px 8px;
 `;
 
 const PadWrap = styled.div`
@@ -147,14 +155,17 @@ const KeepAccounts: FC<Props> = memo((props) => {
   return (
     <>
       <PopUp
+        fullHeight
         show={visibleThis}
         isVisible={(value: boolean) => {
           isVisible(value);
         }}
       >
         <Shell>
-          <ScrollBody>
+          <HeaderBar>
             <Close onClick={() => isVisible(false)} />
+          </HeaderBar>
+          <ScrollBody>
             <SelectInfo
               category={record.category}
               defaultDate={record.createAt}
