@@ -1,5 +1,5 @@
 import styled from "styled-components";
-import React, { FC, useEffect, useState } from "react";
+import React, { FC, useEffect, useRef, useState } from "react";
 import { CSSTransition } from "react-transition-group";
 import "../../../../style/animation.scss";
 import cn from "classnames";
@@ -38,16 +38,18 @@ type Props = {
 
 const PopUp: FC<Props> = ({ show, children, style, className, isVisible }) => {
   const [visible, setVisible] = useState(false);
-  let startY = 0;
+  // 必须用 ref：长按打开子弹会触发重渲染，普通变量 startY 会被重置为 0，
+  // touchEnd 时 endY - 0 常 > 100，误判为下滑关闭记账抽屉
+  const startYRef = useRef(0);
   useEffect(() => {
     setVisible(show);
   }, [show]);
   const touchStart = (e: React.TouchEvent) => {
-    startY = e.targetTouches[0].clientY;
+    startYRef.current = e.targetTouches[0].clientY;
   };
   const touchEnd = (e: React.TouchEvent) => {
     const endY = e.changedTouches[0].clientY;
-    if (endY - startY > 100) {
+    if (endY - startYRef.current > 100) {
       isVisible && isVisible(false);
     }
   };
