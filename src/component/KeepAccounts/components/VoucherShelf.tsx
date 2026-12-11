@@ -12,6 +12,18 @@ type Props = {
   className?: string;
 };
 
+const SLOT_REM = 3.5;
+const GAP_REM = 0.375;
+const ANIM_MS = 300;
+const SHELF_WIDTH = `calc(${MAX_VOUCHERS_PER_RECORD} * ${SLOT_REM}rem + ${
+  MAX_VOUCHERS_PER_RECORD - 1
+} * ${GAP_REM}rem)`;
+
+const slotsWidth = (slots: number) => {
+  if (slots <= 0) return "0rem";
+  return `calc(${slots} * ${SLOT_REM}rem + ${Math.max(slots - 1, 0)} * ${GAP_REM}rem)`;
+};
+
 const useVoucherPreviews = (ids: string[]) => {
   const key = useMemo(() => ids.join("|"), [ids]);
   const [previews, setPreviews] = useState<Record<string, string>>({});
@@ -40,6 +52,60 @@ const useVoucherPreviews = (ids: string[]) => {
   return previews;
 };
 
+/** 新插入缩略图：先 0 宽再展开，与上传按钮收缩同步 */
+const useEnteredMap = (ids: string[]) => {
+  const idsKey = ids.join("|");
+  const booted = useRef(false);
+  const [entered, setEntered] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {};
+    ids.forEach((id) => {
+      init[id] = true;
+    });
+    return init;
+  });
+
+  useEffect(() => {
+    const list = idsKey ? idsKey.split("|") : [];
+    if (!booted.current) {
+      booted.current = true;
+      const init: Record<string, boolean> = {};
+      list.forEach((id) => {
+        init[id] = true;
+      });
+      setEntered(init);
+      return;
+    }
+
+    setEntered((prev) => {
+      const next: Record<string, boolean> = {};
+      list.forEach((id) => {
+        // 已有的保持展开；新 id 先 false，下一帧再 true 触发 transition
+        next[id] = prev[id] === true;
+      });
+      return next;
+    });
+
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setEntered((prev) => {
+          const next = { ...prev };
+          list.forEach((id) => {
+            next[id] = true;
+          });
+          return next;
+        });
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [idsKey]);
+
+  return entered;
+};
+
 const VoucherShelf: FC<Props> = ({
   value,
   onChange,
@@ -52,8 +118,8 @@ const VoucherShelf: FC<Props> = ({
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const previews = useVoucherPreviews(value);
+  const entered = useEnteredMap(value);
 
-  const canAdd = !readOnly && value.length < MAX_VOUCHERS_PER_RECORD;
   const remain = MAX_VOUCHERS_PER_RECORD - value.length;
 
   const uploadFiles = async (files: FileList | null) => {
@@ -108,72 +174,102 @@ const VoucherShelf: FC<Props> = ({
   };
 
   const activeId = value[activeIndex];
+  // 每格 w-14，间距 gap-1.5；剩余槽位 = 3 / 2 / 1 / 0
+  const addSlots = Math.max(0, MAX_VOUCHERS_PER_RECORD - value.length);
+  const addWidth = slotsWidth(addSlots);
+  const showAddGap = addSlots > 0 && value.length > 0;
 
   return (
     <div className={cn("relative h-14 overflow-visible", className)}>
-      {value.length === 0 ? (
-        <button
-          type="button"
-          disabled={busy || readOnly}
-          className="flex h-14 w-14 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-[#f7f4ec] px-1 text-xs text-muted"
-          onClick={() => {
-            if (readOnly) return;
-            inputRef.current?.click();
-          }}
-        >
-          <Plus className="h-4 w-4" />
-          <span>{busy ? "压缩中…" : "凭证"}</span>
-        </button>
-      ) : (
-        <div className="flex h-14 items-center gap-1.5 overflow-visible">
-          {canAdd ? (
-            <button
-              type="button"
-              className="flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border bg-[#f7f4ec] text-xs text-muted"
-              disabled={busy}
-              onClick={() => inputRef.current?.click()}
-            >
-              <Plus className="h-4 w-4" />
-              <span>{busy ? "…" : "凭证"}</span>
-            </button>
-          ) : null}
-          {value.map((id, index) => (
+      <div
+        className="flex h-14 items-center overflow-visible"
+        style={readOnly ? undefined : { width: SHELF_WIDTH }}
+      >
+        {!readOnly ? (
+          <button
+            type="button"
+            disabled={busy || addSlots <= 0}
+            aria-hidden={addSlots <= 0}
+            tabIndex={addSlots <= 0 ? -1 : undefined}
+            className={cn(
+              "flex h-14 shrink-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border border-dashed bg-[#f7f4ec] text-xs text-muted ease-out",
+              addSlots > 0
+                ? "border-border opacity-100"
+                : "pointer-events-none border-transparent opacity-0",
+            )}
+            style={{
+              width: addWidth,
+              marginRight: showAddGap ? `${GAP_REM}rem` : 0,
+              transitionProperty: "width, margin, opacity, border-color",
+              transitionDuration: `${ANIM_MS}ms`,
+            }}
+            onClick={() => {
+              if (addSlots <= 0) return;
+              inputRef.current?.click();
+            }}
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            <span className="shrink-0 whitespace-nowrap">
+              {busy ? "压缩中…" : "凭证"}
+            </span>
+          </button>
+        ) : null}
+        {value.map((id, index) => {
+          const isIn = entered[id] === true;
+          return (
             <div
               key={id}
-              className="relative h-14 w-14 shrink-0 overflow-visible"
+              className="relative h-14 shrink-0 ease-out"
+              style={{
+                width: isIn ? `${SLOT_REM}rem` : "0rem",
+                marginLeft: index > 0 && isIn ? `${GAP_REM}rem` : 0,
+                overflow: isIn ? "visible" : "hidden",
+                transitionProperty: "width, margin",
+                transitionDuration: `${ANIM_MS}ms`,
+              }}
             >
-              <button
-                type="button"
-                className="h-full w-full overflow-hidden rounded-xl border border-border bg-card"
-                onClick={() => openViewer(index)}
+              <div
+                className="relative h-14 w-14 origin-left ease-out"
+                style={{
+                  opacity: isIn ? 1 : 0,
+                  transform: isIn ? "scale(1)" : "scale(0.72)",
+                  transitionProperty: "opacity, transform",
+                  transitionDuration: `${ANIM_MS}ms`,
+                }}
               >
-                {previews[id] ? (
-                  <img
-                    src={previews[id]}
-                    alt="凭证"
-                    className="h-full w-full object-cover"
-                    draggable={false}
-                  />
-                ) : (
-                  <span className="flex h-full items-center justify-center text-[10px] text-muted">
-                    …
-                  </span>
-                )}
-              </button>
-              {!readOnly ? (
                 <button
                   type="button"
-                  aria-label="删除凭证"
-                  className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#9a7b1a]/80 bg-white text-[#5c5346] shadow-[0_2px_6px_rgba(0,0,0,0.22)] ring-1 ring-black/5"
-                  onClick={() => void onRemove(id)}
+                  className="h-full w-full overflow-hidden rounded-xl border border-border bg-card"
+                  onClick={() => openViewer(index)}
                 >
-                  <X className="h-3 w-3" />
+                  {previews[id] ? (
+                    <img
+                      src={previews[id]}
+                      alt="凭证"
+                      className="h-full w-full object-cover"
+                      draggable={false}
+                    />
+                  ) : (
+                    <span className="flex h-full items-center justify-center text-[10px] text-muted">
+                      …
+                    </span>
+                  )}
                 </button>
-              ) : null}
+                {!readOnly ? (
+                  <button
+                    type="button"
+                    aria-label="删除凭证"
+                    className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#9a7b1a]/80 bg-white text-[#5c5346] shadow-[0_2px_6px_rgba(0,0,0,0.22)] ring-1 ring-black/5"
+                    onClick={() => void onRemove(id)}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                ) : null}
+              </div>
             </div>
-          ))}
-        </div>
-      )}
+          );
+        })}
+      </div>
 
       <input
         ref={inputRef}
