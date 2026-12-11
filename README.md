@@ -1,44 +1,32 @@
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+# 账簿
 
-## Available Scripts
+轻量本地记账应用：**数据存在浏览器本地，可离线使用**，支持多账本分账管理。
 
-In the project directory, you can run:
+🌐 在线访问：[https://money.makkapakka.cn](https://money.makkapakka.cn)
 
-### `yarn start`
+## 功能简介
 
-Runs the app in the development mode.<br />
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+- **本地离线记账**：记录保存在本机（IndexedDB），无账号登录，断网也能记一笔
+- **多账本**：可建多个账本（旅行、日常、项目等），独立主题色，支持归档与删除
+- **收支明细**：按日汇总查看，支持备注、分类标签（主标签 / 子标签）
+- **凭证图片**：单笔记账最多附带 2 张凭证，本地压缩存储，支持预览与备份导出
+- **统计图表**：按时间、标签维度查看支出构成
+- **备份恢复**：一键导出 / 导入 zip，换机或清缓存前可先备份
 
-The page will reload if you make edits.<br />
-You will also see any lint errors in the console.
+> 说明：数据仅保存在当前浏览器。清除站点数据会丢失账目，重要数据请定期在「我的」里备份。
 
-### `yarn test`
+## 本地开发
 
-Launches the test runner in the interactive watch mode.<br />
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```bash
+yarn
+yarn start
+```
 
-### `yarn build`
+浏览器打开 [http://localhost:3000](http://localhost:3000)。
 
-Builds the app for production to the `build` folder.<br />
-It correctly bundles React in production mode and optimizes the build for the best performance.
+```bash
+yarn build   # 生产构建到 build/
+yarn test    # 测试
+```
 
-The build is minified and the filenames include the hashes.<br />
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `yarn eject`
-
-**PopUpInput: this is a one-way operation. Once you `eject`, you can’t go back!**
-
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
-
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
+Node 版本建议：`>=18.20.0 <20.20.0`（见 `package.json` engines）。
