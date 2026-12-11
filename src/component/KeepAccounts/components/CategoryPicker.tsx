@@ -32,6 +32,22 @@ import {
 
 const LONG_PRESS_MS = 520;
 
+/** 禁止长按系统选中 / iOS 呼出菜单 */
+const TAG_NO_SELECT_STYLE = {
+  WebkitUserSelect: "none",
+  userSelect: "none",
+  WebkitTouchCallout: "none",
+  WebkitUserDrag: "none",
+  touchAction: "manipulation",
+} as React.CSSProperties;
+
+const clearTextSelection = () => {
+  const selection = window.getSelection?.();
+  if (selection && selection.rangeCount > 0) {
+    selection.removeAllRanges();
+  }
+};
+
 type Props = {
   category: Category;
   base: BaseCategory;
@@ -73,30 +89,33 @@ const MainTagButton: FC<MainTagButtonProps> = ({
     <button
       type="button"
       className={cn(
-        "flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border text-xs select-none",
+        "tag-no-select flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border text-xs select-none",
         selected
           ? "border-primary bg-primary text-white"
           : "border-border bg-[#f7f4ec] text-muted",
       )}
-      style={{
-        WebkitUserSelect: "none",
-        userSelect: "none",
-        WebkitTouchCallout: "none",
-      }}
+      style={TAG_NO_SELECT_STYLE}
       onPointerDown={(e) => {
+        clearTextSelection();
         e.currentTarget.setPointerCapture?.(e.pointerId);
         longPressedRef.current = false;
         clearTimer();
         timerRef.current = window.setTimeout(() => {
           longPressedRef.current = true;
+          clearTextSelection();
           onLongPress();
         }, LONG_PRESS_MS);
       }}
-      onPointerUp={clearTimer}
+      onPointerUp={() => {
+        clearTimer();
+        clearTextSelection();
+      }}
       onPointerLeave={clearTimer}
       onPointerCancel={clearTimer}
       onContextMenu={(e) => {
         e.preventDefault();
+        e.stopPropagation();
+        clearTextSelection();
         onLongPress();
       }}
       onClick={() => {
@@ -126,18 +145,26 @@ const SubTagChip: FC<SubTagChipProps> = ({
   onDeleteRequest,
 }) => {
   return (
-    <div className="relative select-none">
+    <div
+      className="tag-no-select relative select-none"
+      style={TAG_NO_SELECT_STYLE}
+    >
       <button
         type="button"
         className={cn(
-          "w-full rounded-xl border px-2 py-2.5 text-xs",
+          "tag-no-select w-full rounded-xl border px-2 py-2.5 text-xs select-none",
           selected
             ? "border-primary bg-primary-soft text-primary-deep"
             : "border-border bg-card text-foreground",
         )}
+        style={TAG_NO_SELECT_STYLE}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          clearTextSelection();
+        }}
         onClick={onSelect}
       >
-        {tag.text}
+        <span className="pointer-events-none">{tag.text}</span>
       </button>
       <button
         type="button"
@@ -246,32 +273,46 @@ const CategoryPicker: FC<Props> = ({
 
   if (category === "+") {
     return (
-      <div className="mb-1 mt-1 space-y-2 pt-1 select-none">
+      <div
+        className="tag-no-select mb-1 mt-1 space-y-2 pt-1 select-none"
+        style={TAG_NO_SELECT_STYLE}
+      >
         <div className="grid grid-cols-4 gap-2">
           {incomeTags.map((tag) => (
             <button
               key={tag.id}
               type="button"
               className={cn(
-                "flex h-14 flex-col items-center justify-center rounded-xl border text-xs",
+                "tag-no-select flex h-14 flex-col items-center justify-center rounded-xl border text-xs select-none",
                 incomeTagId === tag.id
                   ? "border-primary bg-primary text-white"
                   : "border-border bg-[#f7f4ec] text-muted",
               )}
+              style={TAG_NO_SELECT_STYLE}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                clearTextSelection();
+              }}
+              onPointerDown={clearTextSelection}
               onClick={() =>
                 onChange({ incomeTagId: tag.id, base: "", exploreId: "" })
               }
             >
-              {tag.text}
+              <span className="pointer-events-none">{tag.text}</span>
             </button>
           ))}
           <button
             type="button"
-            className="flex h-14 flex-col items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted"
+            className="tag-no-select flex h-14 flex-col items-center justify-center rounded-xl border border-dashed border-border text-xs text-muted select-none"
+            style={TAG_NO_SELECT_STYLE}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              clearTextSelection();
+            }}
             onClick={() => setAddOpen(true)}
           >
-            <Plus className="mb-0.5 h-4 w-4" />
-            添加
+            <Plus className="mb-0.5 h-4 w-4 pointer-events-none" />
+            <span className="pointer-events-none">添加</span>
           </button>
         </div>
         <Dialog open={addOpen} onOpenChange={setAddOpen}>
@@ -304,12 +345,8 @@ const CategoryPicker: FC<Props> = ({
 
   return (
     <div
-      className="mb-1 mt-1 space-y-1.5 pb-1 pt-1 select-none"
-      style={{
-        WebkitUserSelect: "none",
-        userSelect: "none",
-        WebkitTouchCallout: "none",
-      }}
+      className="tag-no-select mb-1 mt-1 space-y-1.5 pb-1 pt-1 select-none"
+      style={TAG_NO_SELECT_STYLE}
     >
       <div className="flex gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {mainTags.map((item) => (

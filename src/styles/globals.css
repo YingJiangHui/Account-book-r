@@ -68,3 +68,18 @@ textarea {
 * {
   box-sizing: border-box;
 }
+
+/* 标签长按：禁止系统选中文字 / 呼出菜单（覆盖部分 WebView 默认行为） */
+.tag-no-select,
+.tag-no-select * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-user-drag: none !important;
+}
+
+.tag-no-select::selection,
+.tag-no-select *::selection {
+  background: transparent;
+  color: inherit;
+}
