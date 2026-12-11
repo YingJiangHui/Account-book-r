@@ -78,7 +78,13 @@ const MainTagButton: FC<MainTagButtonProps> = ({
           ? "border-primary bg-primary text-white"
           : "border-border bg-[#f7f4ec] text-muted",
       )}
-      onPointerDown={() => {
+      style={{
+        WebkitUserSelect: "none",
+        userSelect: "none",
+        WebkitTouchCallout: "none",
+      }}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
         longPressedRef.current = false;
         clearTimer();
         timerRef.current = window.setTimeout(() => {
@@ -98,8 +104,10 @@ const MainTagButton: FC<MainTagButtonProps> = ({
         onSelect();
       }}
     >
-      <MainTagIcon id={id} className="h-4 w-4" />
-      <span className="max-w-full truncate px-0.5 text-[11px]">{name}</span>
+      <MainTagIcon id={id} className="h-4 w-4 pointer-events-none" />
+      <span className="pointer-events-none max-w-full truncate px-0.5 text-[11px]">
+        {name}
+      </span>
     </button>
   );
 };
@@ -295,7 +303,14 @@ const CategoryPicker: FC<Props> = ({
   }
 
   return (
-    <div className="mb-1 mt-1 space-y-1.5 pb-1 pt-1 select-none">
+    <div
+      className="mb-1 mt-1 space-y-1.5 pb-1 pt-1 select-none"
+      style={{
+        WebkitUserSelect: "none",
+        userSelect: "none",
+        WebkitTouchCallout: "none",
+      }}
+    >
       <div className="flex gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {mainTags.map((item) => (
           <MainTagButton

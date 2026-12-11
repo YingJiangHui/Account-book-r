@@ -99,11 +99,10 @@ const VoucherPicker: FC<Props> = ({
           !readOnly ? "pr-1 pt-1" : "",
         )}
       >
-        {compact && !readOnly ? (
+        {compact && !readOnly && value.length === 0 ? (
           <span className="mr-0.5 inline-flex h-9 items-center gap-1 text-xs text-muted">
             <ImageIcon className="h-3.5 w-3.5" />
-            凭证
-            {busy ? "…" : ""}
+            {busy ? "…" : "凭证"}
           </span>
         ) : null}
         {value.map((id) => (
@@ -132,7 +131,7 @@ const VoucherPicker: FC<Props> = ({
               <button
                 type="button"
                 aria-label="删除凭证"
-                className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-card text-muted shadow-sm"
+                className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#9a7b1a]/70 bg-white text-[#5c5346] shadow-sm"
                 onClick={() => void onRemove(id)}
               >
                 <X className="h-3 w-3" />

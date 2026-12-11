@@ -11,7 +11,7 @@ import {Button} from 'components/ui/button';
 import {Dialog, DialogContent, DialogHeader, DialogTitle} from 'components/ui/dialog';
 import {themePresets} from 'lib/themeTokens';
 import {cn} from 'lib/utils';
-import VoucherPicker from 'component/KeepAccounts/components/VoucherPicker';
+import VoucherShelf from 'component/KeepAccounts/components/VoucherShelf';
 
 const RecordsItem: FC = memo(() => {
   const {findRecord, deleteRecord, updateRecord, recordLabel, ledgers} = useContext(Context);
@@ -78,7 +78,11 @@ const RecordsItem: FC = memo(() => {
               {record.voucherIds && record.voucherIds.length > 0 ? (
                 <li className="!block">
                   <span className="mb-2 block">凭证</span>
-                  <VoucherPicker value={record.voucherIds} onChange={() => undefined} readOnly />
+                  <VoucherShelf
+                    value={record.voucherIds}
+                    onChange={() => undefined}
+                    readOnly
+                  />
                 </li>
               ) : null}
             </Info>

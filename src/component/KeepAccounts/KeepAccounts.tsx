@@ -14,40 +14,28 @@ import Output from "component/KeepAccounts/components/Output";
 import CategoryPicker from "component/KeepAccounts/components/CategoryPicker";
 import PopUpInput from "component/PopUp/PopUpInput";
 import SelectInfo from "component/KeepAccounts/components/SelectInfo";
-import OpenNotePanel from "component/KeepAccounts/components/OpenNotePanel";
-import VoucherPicker from "component/KeepAccounts/components/VoucherPicker";
+import VoucherShelf from "component/KeepAccounts/components/VoucherShelf";
 import PopUp from "component/PopUp/popUpBoxComponent/popUpRootComponent/PopUp";
 import styled from "styled-components";
 import Context from "contexts/context";
 import { BaseCategory } from "lib/types";
 
-const Shell = styled.div`
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-  flex: 1 1 auto;
-`;
-
-const HeaderBar = styled.div`
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  padding: 12px 16px 4px;
-  background: #fff;
-`;
-
-const ScrollBody = styled.div`
-  flex: 1 1 auto;
-  min-height: 0;
+const ScrollPanel = styled.div`
+  max-height: 90vh;
+  max-height: 90dvh;
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 4px 16px 8px;
+  padding: 16px 16px 0;
 `;
 
-const PadWrap = styled.div`
-  flex: 0 0 auto;
+const NoteVoucherRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  margin-bottom: 12px;
+  overflow: visible;
 `;
 
 type Props = {
@@ -155,95 +143,91 @@ const KeepAccounts: FC<Props> = memo((props) => {
   return (
     <>
       <PopUp
-        fullHeight
         show={visibleThis}
         isVisible={(value: boolean) => {
           isVisible(value);
         }}
       >
-        <Shell>
-          <HeaderBar>
-            <Close onClick={() => isVisible(false)} />
-          </HeaderBar>
-          <ScrollBody>
-            <SelectInfo
-              category={record.category}
-              defaultDate={record.createAt}
-              onChangeCategory={(value: Category) => {
-                if (value === "+") {
-                  onChange({
-                    category: value,
-                    base: "",
-                    exploreId: "",
-                    incomeTagId: incomeTags[0]?.id || "",
-                  });
-                } else {
-                  onChange({
-                    category: value,
-                    base: defaultBase,
-                    exploreId: "",
-                    incomeTagId: "",
-                  });
-                }
-              }}
-              onChangeDate={(value: string) => {
-                onChange({ createAt: value });
-              }}
-            />
-            <Output
-              key={panelKey}
-              defaultValue={amountSeed}
-              onSubmit={onSubmit}
-              onChange={(value: number) => {
-                setOutput("");
-                onChange({ amount: value });
-              }}
-              value={output}
-            />
-            <CategoryPicker
-              category={record.category}
-              base={record.base}
-              exploreId={record.exploreId}
-              incomeTagId={record.incomeTagId}
-              onChange={(value) =>
+        <ScrollPanel>
+          <Close onClick={() => isVisible(false)} />
+          <SelectInfo
+            category={record.category}
+            defaultDate={record.createAt}
+            onChangeCategory={(value: Category) => {
+              if (value === "+") {
                 onChange({
-                  base: (value.base as BaseCategory | undefined) ?? record.base,
-                  exploreId: value.exploreId ?? record.exploreId,
-                  incomeTagId: value.incomeTagId ?? record.incomeTagId,
-                })
+                  category: value,
+                  base: "",
+                  exploreId: "",
+                  incomeTagId: incomeTags[0]?.id || "",
+                });
+              } else {
+                onChange({
+                  category: value,
+                  base: defaultBase,
+                  exploreId: "",
+                  incomeTagId: "",
+                });
               }
-            />
+            }}
+            onChangeDate={(value: string) => {
+              onChange({ createAt: value });
+            }}
+          />
+          <Output
+            key={panelKey}
+            defaultValue={amountSeed}
+            onSubmit={onSubmit}
+            onChange={(value: number) => {
+              setOutput("");
+              onChange({ amount: value });
+            }}
+            value={output}
+          />
+          <CategoryPicker
+            category={record.category}
+            base={record.base}
+            exploreId={record.exploreId}
+            incomeTagId={record.incomeTagId}
+            onChange={(value) =>
+              onChange({
+                base: (value.base as BaseCategory | undefined) ?? record.base,
+                exploreId: value.exploreId ?? record.exploreId,
+                incomeTagId: value.incomeTagId ?? record.incomeTagId,
+              })
+            }
+          />
 
-            <OpenNotePanel
-              onClick={() => {
-                setVisibleRemark(true);
-              }}
+          <NoteVoucherRow>
+            <button
+              type="button"
+              className="flex h-14 min-w-0 flex-1 items-center rounded-xl bg-[#f7f4ec] px-3 py-2 text-left text-sm leading-snug text-[#6b7280]"
+              onClick={() => setVisibleRemark(true)}
             >
-              {record.note ? (
-                <>
-                  <span>修改</span>：{record.note}
-                </>
-              ) : (
-                <span>添加备注</span>
-              )}
-            </OpenNotePanel>
-            <div className="pb-2 pt-1">
-              <VoucherPicker
-                value={record.voucherIds || []}
-                onChange={(voucherIds) => onChange({ voucherIds })}
-              />
-            </div>
-          </ScrollBody>
-
-          <PadWrap>
-            <Pad
-              value={record.amount}
-              className={record.category === "+" ? "special" : "base"}
-              category={record.category}
-              onChange={(value: string) => setOutput(value)}
+              <span className="line-clamp-2">
+                {record.note ? (
+                  <>
+                    <span>备注</span>：{record.note}
+                  </>
+                ) : (
+                  <span>添加备注</span>
+                )}
+              </span>
+            </button>
+            <VoucherShelf
+              className="shrink-0"
+              value={record.voucherIds || []}
+              onChange={(voucherIds) => onChange({ voucherIds })}
             />
-          </PadWrap>
-        </Shell>
+          </NoteVoucherRow>
+
+          <Pad
+            value={record.amount}
+            className={record.category === "+" ? "special" : "base"}
+            category={record.category}
+            onChange={(value: string) => setOutput(value)}
+          />
+        </ScrollPanel>
       </PopUp>
 
       <PopUpInput

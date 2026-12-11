@@ -10,7 +10,7 @@ const Wrapper = styled.div`
   flex-direction: column;
   height: 100%;
 `;
-const Container = styled.div<{ $fullHeight?: boolean }>`
+const Container = styled.div`
   width: 100%;
   max-width: 500px;
   background: #fff;
@@ -24,17 +24,9 @@ const Container = styled.div<{ $fullHeight?: boolean }>`
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  ${(p) =>
-    p.$fullHeight
-      ? `
-    top: 0;
-    height: 100%;
-    max-height: 100vh;
-    max-height: 100dvh;
-  `
-      : `
-    max-height: min(92vh, 760px);
-  `}
+  height: auto;
+  max-height: 90vh;
+  max-height: 90dvh;
 `;
 type Props = {
   show: boolean;
@@ -42,18 +34,9 @@ type Props = {
   style?: {};
   className?: string;
   children?: React.ReactNode;
-  /** 记账等长内容：优先占满屏，内容再溢出滚动 */
-  fullHeight?: boolean;
 };
 
-const PopUp: FC<Props> = ({
-  show,
-  children,
-  style,
-  className,
-  isVisible,
-  fullHeight,
-}) => {
+const PopUp: FC<Props> = ({ show, children, style, className, isVisible }) => {
   const [visible, setVisible] = useState(false);
   let startY = 0;
   useEffect(() => {
@@ -85,17 +68,13 @@ const PopUp: FC<Props> = ({
       />
       <CSSTransition
         classNames="popUp"
-        className={cn("popUp", fullHeight && "popUp--full")}
+        className="popUp"
         timeout={250}
         unmountOnExit={true}
         in={visible}
       >
         <Wrapper>
-          <Container
-            className={cn(className)}
-            style={style}
-            $fullHeight={fullHeight}
-          >
+          <Container className={cn(className)} style={style}>
             {children}
           </Container>
         </Wrapper>
