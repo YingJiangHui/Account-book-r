@@ -3,32 +3,32 @@
   "name": "账簿",
   "icons": [
     {
-      "src": "favicon.ico",
+      "src": "app-mark-tmp.ico",
       "sizes": "64x64 32x32 24x24 16x16",
       "type": "image/x-icon"
     },
     {
-      "src": "favicon.png",
+      "src": "app-mark-tmp.png",
       "type": "image/png",
       "sizes": "32x32"
     },
     {
-      "src": "logo192.png",
+      "src": "app-mark-tmp-192.png",
       "type": "image/png",
       "sizes": "192x192"
     },
     {
-      "src": "logo512.png",
+      "src": "app-mark-tmp-512.png",
       "type": "image/png",
       "sizes": "512x512"
     },
     {
-      "src": "apple-touch-icon.png",
+      "src": "app-mark-tmp-apple.png",
       "type": "image/png",
       "sizes": "180x180"
     },
     {
-      "src": "icons/icon-512.png",
+      "src": "app-mark-tmp-512.png",
       "type": "image/png",
       "sizes": "512x512",
       "purpose": "any"

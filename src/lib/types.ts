@@ -48,7 +48,7 @@ export type RecordItem = {
   voucherIds: string[];
 };
 
-export const MAX_VOUCHERS_PER_RECORD = 3;
+export const MAX_VOUCHERS_PER_RECORD = 2;
 
 export function normalizeVoucherIds(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];

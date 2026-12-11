@@ -1,4 +1,7 @@
 import React, { FC, useEffect, useMemo, useRef, useState } from "react";
+import Lightbox from "yet-another-react-lightbox";
+// CRA/webpack4 不支持 package exports，需直指 dist
+import "yet-another-react-lightbox/dist/styles.css";
 import { Plus, X } from "components/icons";
 import { compressImage, createVoucherId } from "lib/compressImage";
 import { deleteVoucher, getVoucher, putVoucher } from "lib/db";
@@ -113,7 +116,6 @@ const VoucherShelf: FC<Props> = ({
   className,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
-  const touchStartX = useRef(0);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -121,6 +123,14 @@ const VoucherShelf: FC<Props> = ({
   const entered = useEnteredMap(value);
 
   const remain = MAX_VOUCHERS_PER_RECORD - value.length;
+  const slides = useMemo(
+    () =>
+      value
+        .map((id) => previews[id])
+        .filter(Boolean)
+        .map((src) => ({ src: src as string, alt: "凭证" })),
+    [value, previews],
+  );
 
   const uploadFiles = async (files: FileList | null) => {
     if (!files || !files.length || readOnly) return;
@@ -173,8 +183,7 @@ const VoucherShelf: FC<Props> = ({
     setOpen(true);
   };
 
-  const activeId = value[activeIndex];
-  // 每格 w-14，间距 gap-1.5；剩余槽位 = 3 / 2 / 1 / 0
+  // 剩余槽位与 MAX_VOUCHERS_PER_RECORD 联动：满额时宽度收为 0
   const addSlots = Math.max(0, MAX_VOUCHERS_PER_RECORD - value.length);
   const addWidth = slotsWidth(addSlots);
   const showAddGap = addSlots > 0 && value.length > 0;
@@ -280,73 +289,30 @@ const VoucherShelf: FC<Props> = ({
         onChange={(e) => void uploadFiles(e.target.files)}
       />
 
-      {open && value.length > 0 ? (
-        <div
-          className="fixed inset-0 z-[60] flex flex-col bg-black/80"
-          onClick={() => setOpen(false)}
-        >
-          <div
-            className="flex items-center justify-between px-4 pb-2 pt-4 text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              className="text-sm"
-              onClick={() => setOpen(false)}
-            >
-              关闭
-            </button>
-            <span className="text-sm">
-              {activeIndex + 1} / {value.length}
-            </span>
-            <span className="w-8" />
-          </div>
-
-          <div
-            className="flex flex-1 items-center justify-center overflow-hidden px-0"
-            onClick={(e) => e.stopPropagation()}
-            onTouchStart={(e) => {
-              touchStartX.current = e.targetTouches[0].clientX;
-            }}
-            onTouchEnd={(e) => {
-              const delta = e.changedTouches[0].clientX - touchStartX.current;
-              if (delta > 50) {
-                setActiveIndex((idx) => Math.max(0, idx - 1));
-              } else if (delta < -50) {
-                setActiveIndex((idx) => Math.min(value.length - 1, idx + 1));
-              }
-            }}
-          >
-            {activeId && previews[activeId] ? (
-              <img
-                src={previews[activeId]}
-                alt="凭证预览"
-                className="h-full w-full object-cover"
-                draggable={false}
-              />
-            ) : (
-              <span className="text-white/70">加载中…</span>
-            )}
-          </div>
-
-          <div
-            className="flex justify-center gap-2 pb-8 pt-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {value.map((id, index) => (
-              <button
-                key={id}
-                type="button"
-                className={cn(
-                  "h-2 w-2 rounded-full",
-                  index === activeIndex ? "bg-white" : "bg-white/40",
-                )}
-                onClick={() => setActiveIndex(index)}
-              />
-            ))}
-          </div>
-        </div>
-      ) : null}
+      <Lightbox
+        open={open && slides.length > 0}
+        close={() => setOpen(false)}
+        index={activeIndex}
+        slides={slides}
+        controller={{ closeOnBackdropClick: true }}
+        carousel={{
+          finite: true,
+          imageFit: "contain",
+          padding: 0,
+        }}
+        render={{
+          buttonPrev: slides.length <= 1 ? () => null : undefined,
+          buttonNext: slides.length <= 1 ? () => null : undefined,
+        }}
+        on={{
+          view: ({ index }) => setActiveIndex(index),
+          // 单击图片关闭
+          click: () => setOpen(false),
+        }}
+        styles={{
+          container: { backgroundColor: "rgba(0, 0, 0, 0.85)" },
+        }}
+      />
     </div>
   );
 };

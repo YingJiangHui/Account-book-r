@@ -205,13 +205,7 @@ const KeepAccounts: FC<Props> = memo((props) => {
               onClick={() => setVisibleRemark(true)}
             >
               <span className="line-clamp-2">
-                {record.note ? (
-                  <>
-                    <span>备注</span>：{record.note}
-                  </>
-                ) : (
-                  <span>添加备注</span>
-                )}
+                {record.note ? record.note : <span>添加备注</span>}
               </span>
             </button>
             <VoucherShelf

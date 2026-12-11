@@ -12903,6 +12903,11 @@ yargs@~3.10.0:
     decamelize "^1.0.0"
     window-size "0.1.0"
 
+yet-another-react-lightbox@3.33.1:
+  version "3.33.1"
+  resolved "https://registry.npmmirror.com/yet-another-react-lightbox/-/yet-another-react-lightbox-3.33.1.tgz#66484807bcd615e2baa7f88d8081ba0cdd957509"
+  integrity sha512-VmdrpshUTUNkgkdckiKFiUP+A3ov2R1xNT/suPchZOowGC7fYEV52DdrxCsG8ccq/unJsnTo08YpGT0kqxl4BA==
+
 zrender@4.3.2:
   version "4.3.2"
   resolved "https://registry.npmmirror.com/zrender/download/zrender-4.3.2.tgz?cache=0&sync_timestamp=1597685820475&other_urls=https%3A%2F%2Fregistry.npm.taobao.org%2Fzrender%2Fdownload%2Fzrender-4.3.2.tgz#ec7432f9415c82c73584b6b7b8c47e1b016209c6"
