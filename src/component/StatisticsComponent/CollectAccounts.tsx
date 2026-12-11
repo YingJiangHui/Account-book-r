@@ -1,8 +1,8 @@
-import React, {FC, useEffect, useState} from 'react';
-import styled from 'styled-components';
-import theme from '../../theme';
-import PopUpMonthBox, {PeriodValue} from 'component/PopUp/PopUpMonthBox';
-import monetaryUnit from 'lib/monetaryUnitFormat';
+import React, { FC, useEffect, useState } from "react";
+import styled from "styled-components";
+import theme from "../../theme";
+import PopUpMonthBox, { PeriodValue } from "component/PopUp/PopUpMonthBox";
+import monetaryUnit from "lib/monetaryUnitFormat";
 
 const Wrapper = styled.section`
   min-height: 220px;
@@ -38,18 +38,18 @@ const Income = styled.div`
 `;
 
 type Props = {
-  value: {'+': number; '-': number};
+  value: { "+": number; "-": number };
   onChange: (period: PeriodValue) => void;
   period: PeriodValue;
 };
 
 function labelOf(period: PeriodValue) {
-  if (period.mode === 'month') return period.date.format('YYYY年MM月');
-  if (period.mode === 'year') return `${period.year}年全年`;
-  return '全部时间';
+  if (period.mode === "month") return period.date.format("YYYY年MM月");
+  if (period.mode === "year") return `${period.year}年全年`;
+  return "全部时间";
 }
 
-const CollectAccounts: FC<Props> = ({value, onChange, period}) => {
+const CollectAccounts: FC<Props> = ({ value, onChange, period }) => {
   const [visible, setVisible] = useState(false);
   const [label, setLabel] = useState(labelOf(period));
 
@@ -65,9 +65,9 @@ const CollectAccounts: FC<Props> = ({value, onChange, period}) => {
         </button>
         <Income>
           <p>共支出</p>
-          <p>￥{monetaryUnit(parseFloat(value['-'].toFixed(2)), false)}</p>
+          <p>￥{monetaryUnit(value["-"], false)}</p>
         </Income>
-        <p className={'outgoings'}>共收入￥{monetaryUnit(value['+'], false)}</p>
+        <p className={"outgoings"}>共收入￥{monetaryUnit(value["+"], false)}</p>
       </Wrapper>
       <PopUpMonthBox
         show={visible}

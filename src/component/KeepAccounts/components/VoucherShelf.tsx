@@ -268,7 +268,12 @@ const VoucherShelf: FC<Props> = ({
                   <button
                     type="button"
                     aria-label="删除凭证"
-                    className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#9a7b1a]/80 bg-white text-[#5c5346] shadow-[0_2px_6px_rgba(0,0,0,0.22)] ring-1 ring-black/5"
+                    className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#5c5346]"
+                    style={{
+                      border: "2px solid rgba(154, 123, 26, 0.8)",
+                      boxShadow:
+                        "0 2px 6px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.05)",
+                    }}
                     onClick={() => void onRemove(id)}
                   >
                     <X className="h-3 w-3" />

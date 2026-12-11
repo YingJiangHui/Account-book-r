@@ -131,7 +131,12 @@ const VoucherPicker: FC<Props> = ({
               <button
                 type="button"
                 aria-label="删除凭证"
-                className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[#9a7b1a]/70 bg-white text-[#5c5346] shadow-sm"
+                className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#5c5346]"
+                style={{
+                  border: "2px solid rgba(154, 123, 26, 0.8)",
+                  boxShadow:
+                    "0 2px 6px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.05)",
+                }}
                 onClick={() => void onRemove(id)}
               >
                 <X className="h-3 w-3" />
@@ -150,9 +155,7 @@ const VoucherPicker: FC<Props> = ({
             onClick={() => inputRef.current?.click()}
           >
             <Plus className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
-            {!compact ? (
-              <span className="mt-0.5 text-[10px]">添加</span>
-            ) : null}
+            {!compact ? <span className="mt-0.5 text-[10px]">添加</span> : null}
           </button>
         ) : null}
       </div>

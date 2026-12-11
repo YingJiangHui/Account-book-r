@@ -27,6 +27,7 @@ import {
   normalizeVoucherIds,
 } from "lib/types";
 import { applyThemeKey } from "lib/themeTokens";
+import { moneyAdd, moneyRound, moneySum } from "lib/money";
 import useUpdate from "./useUpdate";
 
 type CategoryRecords = { "+": RecordItem[]; "-": RecordItem[] };
@@ -132,7 +133,15 @@ const useAppStore = (): AppStore => {
 
   useUpdate(() => {
     void persistAll();
-  }, [records, exploreTags, incomeTags, mainTags, ledgers, currentLedgerId, tick]);
+  }, [
+    records,
+    exploreTags,
+    incomeTags,
+    mainTags,
+    ledgers,
+    currentLedgerId,
+    tick,
+  ]);
 
   useEffect(() => {
     const ledger = ledgers.find((l) => l.id === currentLedgerId) || ledgers[0];
@@ -197,7 +206,9 @@ const useAppStore = (): AppStore => {
           });
           if (patch.voucherIds) {
             const keep = new Set(next.voucherIds);
-            const removed = (r.voucherIds || []).filter((vid) => !keep.has(vid));
+            const removed = (r.voucherIds || []).filter(
+              (vid) => !keep.has(vid),
+            );
             if (removed.length) void deleteVouchers(removed);
           }
           return next;
@@ -209,7 +220,7 @@ const useAppStore = (): AppStore => {
   const findRecord = (id: number) => records.find((r) => r.id === id);
 
   const getAmount = (rs: RecordItem[]) =>
-    rs.reduce((sum, r) => sum + r.amount, 0);
+    moneyRound(moneySum(rs.map((r) => r.amount)));
 
   const categoryRecords = (rs: RecordItem[]): CategoryRecords =>
     rs.reduce(
@@ -235,7 +246,10 @@ const useAppStore = (): AppStore => {
       } else {
         key = dayjs(r.createAt).format(dateMap[type]);
       }
-      return { ...obj, [key]: key in obj ? obj[key] + r.amount : r.amount };
+      return {
+        ...obj,
+        [key]: key in obj ? moneyAdd(obj[key], r.amount) : r.amount,
+      };
     }, {});
 
   const computerAmount = (
@@ -299,11 +313,7 @@ const useAppStore = (): AppStore => {
     setMainTags((ts) => {
       const doctorIndex = ts.findIndex((item) => item.id === "医");
       if (doctorIndex < 0) return [...ts, tag];
-      return [
-        ...ts.slice(0, doctorIndex),
-        tag,
-        ...ts.slice(doctorIndex),
-      ];
+      return [...ts.slice(0, doctorIndex), tag, ...ts.slice(doctorIndex)];
     });
     return tag;
   };
