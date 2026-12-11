@@ -1,6 +1,8 @@
 import React, { useContext, useMemo, useRef, useState } from "react";
 import { useHistory } from "react-router-dom";
 import Layout from "component/common/Layout";
+import DelayedReady from "component/common/DelayedReady";
+import { MinePageSkeleton } from "component/common/Skeleton";
 import Context from "contexts/context";
 import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
@@ -130,170 +132,110 @@ const Mine = () => {
 
   return (
     <Layout>
-      <div className="space-y-5 p-4">
-        <section className="rounded-2xl border border-border bg-card p-4">
-          <h2 className="mb-3 text-base font-semibold">数据</h2>
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant="secondary"
-              disabled={exporting}
-              onClick={() => void onExport()}
-            >
-              <Download className="h-4 w-4" />
-              {exporting ? "导出中…" : "导出"}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => fileRef.current?.click()}
-            >
-              <Upload className="h-4 w-4" />
-              导入
-            </Button>
-          </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="application/zip,.zip,application/json,.json"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void onPickImport(file);
-              e.target.value = "";
-            }}
-          />
-          {importError ? (
-            <p className="mt-2 text-sm text-[#b54a3c]">{importError}</p>
-          ) : null}
-        </section>
-
-        <section className="rounded-2xl border border-border bg-card p-4">
-          <h2 className="text-base font-semibold">主标签</h2>
-          <p className="mt-1 text-xs text-muted">
-            记账时横向排列。子标签仍挂在对应主标签下。
-          </p>
-          <div className="mt-3 flex gap-2">
-            <Input
-              value={mainName}
-              maxLength={6}
-              placeholder="新主标签"
-              onChange={(e) => setMainName(e.target.value)}
-            />
-            <Button
-              disabled={!mainName.trim()}
-              onClick={() => {
-                createMainTag(mainName.trim());
-                setMainName("");
-              }}
-            >
-              添加
-            </Button>
-          </div>
-          <div className="mt-3 divide-y divide-border">
-            {mainTags.map((tag) => (
-              <div key={tag.id} className="flex items-center gap-2 py-2">
-                <MainTagIcon id={tag.id} />
-                <span className="min-w-0 flex-1 truncate text-sm">
-                  {tag.name}
-                </span>
-                <button
-                  type="button"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
-                  onClick={() => {
-                    setEditMainId(tag.id);
-                    setEditMainName(tag.name);
-                  }}
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
-                  onClick={() => setDeleteMainId(tag.id)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="overflow-hidden rounded-2xl border border-border bg-card">
-          <h2 className="px-4 pt-4 text-base font-semibold">账本</h2>
-          <div className="mt-1 divide-y divide-border">
-            {active.map((ledger) => (
-              <div
-                key={ledger.id}
-                className="flex items-center gap-2 px-2 py-1"
+      <DelayedReady skeleton={<MinePageSkeleton />}>
+        <div className="space-y-5 p-4">
+          <section className="rounded-2xl border border-border bg-card p-4">
+            <h2 className="mb-3 text-base font-semibold">数据</h2>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                disabled={exporting}
+                onClick={() => void onExport()}
               >
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-primary-soft/50"
-                  onClick={() => {
-                    setCurrentLedgerId(ledger.id);
-                    history.push("/detail");
-                  }}
-                >
-                  <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{
-                      background: themePresets[ledger.themeKey].primary,
-                    }}
-                  />
-                  <div className="min-w-0">
-                    <div className="truncate font-medium text-foreground">
-                      {ledger.name}
-                    </div>
-                    <div className="text-xs text-muted">
-                      支 ¥{monetaryUnit(spendOf(ledger.id), true)}
-                    </div>
-                  </div>
-                </button>
-                <div className="flex shrink-0 items-center gap-2 pr-1">
+                <Download className="h-4 w-4" />
+                {exporting ? "导出中…" : "导出"}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => fileRef.current?.click()}
+              >
+                <Upload className="h-4 w-4" />
+                导入
+              </Button>
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/zip,.zip,application/json,.json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void onPickImport(file);
+                e.target.value = "";
+              }}
+            />
+            {importError ? (
+              <p className="mt-2 text-sm text-[#b54a3c]">{importError}</p>
+            ) : null}
+          </section>
+
+          <section className="rounded-2xl border border-border bg-card p-4">
+            <h2 className="text-base font-semibold">主标签</h2>
+            <p className="mt-1 text-xs text-muted">
+              记账时横向排列。子标签仍挂在对应主标签下。
+            </p>
+            <div className="mt-3 flex gap-2">
+              <Input
+                value={mainName}
+                maxLength={6}
+                placeholder="新主标签"
+                onChange={(e) => setMainName(e.target.value)}
+              />
+              <Button
+                disabled={!mainName.trim()}
+                onClick={() => {
+                  createMainTag(mainName.trim());
+                  setMainName("");
+                }}
+              >
+                添加
+              </Button>
+            </div>
+            <div className="mt-3 divide-y divide-border">
+              {mainTags.map((tag) => (
+                <div key={tag.id} className="flex items-center gap-2 py-2">
+                  <MainTagIcon id={tag.id} />
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {tag.name}
+                  </span>
                   <button
                     type="button"
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
                     onClick={() => {
-                      setEditId(ledger.id);
-                      setEditName(ledger.name);
-                      setEditTheme(ledger.themeKey);
+                      setEditMainId(tag.id);
+                      setEditMainName(tag.name);
                     }}
                   >
                     <Pencil className="h-4 w-4" />
                   </button>
-                  {ledger.id !== MAIN_LEDGER_ID ? (
-                    <>
-                      <button
-                        type="button"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
-                        onClick={() => setArchiveId(ledger.id)}
-                      >
-                        <Archive className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
-                        onClick={() => setDeleteLedgerId(ledger.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </>
-                  ) : null}
+                  <button
+                    type="button"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                    onClick={() => setDeleteMainId(tag.id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
-              </div>
-            ))}
-          </div>
-        </section>
+              ))}
+            </div>
+          </section>
 
-        {archived.length > 0 ? (
           <section className="overflow-hidden rounded-2xl border border-border bg-card">
-            <h2 className="px-4 pt-4 text-base font-semibold">已归档</h2>
+            <h2 className="px-4 pt-4 text-base font-semibold">账本</h2>
             <div className="mt-1 divide-y divide-border">
-              {archived.map((ledger) => (
+              {active.map((ledger) => (
                 <div
                   key={ledger.id}
                   className="flex items-center gap-2 px-2 py-1"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3 px-2 py-3">
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-primary-soft/50"
+                    onClick={() => {
+                      setCurrentLedgerId(ledger.id);
+                      history.push("/detail");
+                    }}
+                  >
                     <span
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{
@@ -308,27 +250,89 @@ const Mine = () => {
                         支 ¥{monetaryUnit(spendOf(ledger.id), true)}
                       </div>
                     </div>
+                  </button>
+                  <div className="flex shrink-0 items-center gap-2 pr-1">
+                    <button
+                      type="button"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                      onClick={() => {
+                        setEditId(ledger.id);
+                        setEditName(ledger.name);
+                        setEditTheme(ledger.themeKey);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    {ledger.id !== MAIN_LEDGER_ID ? (
+                      <>
+                        <button
+                          type="button"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                          onClick={() => setArchiveId(ledger.id)}
+                        >
+                          <Archive className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                          onClick={() => setDeleteLedgerId(ledger.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </>
+                    ) : null}
                   </div>
-                  <button
-                    type="button"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
-                    onClick={() => restoreLedger(ledger.id)}
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
-                    onClick={() => setDeleteLedgerId(ledger.id)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
                 </div>
               ))}
             </div>
           </section>
-        ) : null}
-      </div>
+
+          {archived.length > 0 ? (
+            <section className="overflow-hidden rounded-2xl border border-border bg-card">
+              <h2 className="px-4 pt-4 text-base font-semibold">已归档</h2>
+              <div className="mt-1 divide-y divide-border">
+                {archived.map((ledger) => (
+                  <div
+                    key={ledger.id}
+                    className="flex items-center gap-2 px-2 py-1"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3 px-2 py-3">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{
+                          background: themePresets[ledger.themeKey].primary,
+                        }}
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-foreground">
+                          {ledger.name}
+                        </div>
+                        <div className="text-xs text-muted">
+                          支 ¥{monetaryUnit(spendOf(ledger.id), true)}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                      onClick={() => restoreLedger(ledger.id)}
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                      onClick={() => setDeleteLedgerId(ledger.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </div>
+      </DelayedReady>
 
       <Dialog
         open={Boolean(editId)}

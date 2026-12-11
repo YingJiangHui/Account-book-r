@@ -100,6 +100,7 @@ export const MAIN_LEDGER_ID = "main";
 /**
  * 默认主标签：
  * 衣食住行 = 基本需求；探索 = 精神/能力探索；其他 = 基本需求外的杂项
+ * 探索/其他可与衣食住行同时选中（overlay），互不覆盖 base
  */
 export const DEFAULT_MAIN_TAGS: MainTag[] = [
   { id: "衣", name: "衣" },
@@ -109,6 +110,12 @@ export const DEFAULT_MAIN_TAGS: MainTag[] = [
   { id: "探索", name: "探索" },
   { id: "其他", name: "其他" },
 ];
+
+/** 可与衣食住行并存的叠加标签 */
+export const OVERLAY_MAIN_TAG_IDS = new Set(["探索", "其他"]);
+
+export const isOverlayMainTag = (id?: string | null): boolean =>
+  Boolean(id && OVERLAY_MAIN_TAG_IDS.has(id));
 
 export const DEFAULT_EXPLORE_TAGS: ExploreTag[] = [
   { id: "explore-1", text: "房租", parent: "住" },

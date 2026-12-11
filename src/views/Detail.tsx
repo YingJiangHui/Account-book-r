@@ -16,6 +16,8 @@ import dayjs from "dayjs";
 import PopUpMonthBox, { PeriodValue } from "../component/PopUp/PopUpMonthBox";
 import "style/animation.scss";
 import NotData from "../component/common/NotData";
+import DelayedReady from "../component/common/DelayedReady";
+import { DetailPageSkeleton } from "../component/common/Skeleton";
 import monetaryUnit from "lib/monetaryUnitFormat";
 import Context from "contexts/context";
 import { MAIN_LEDGER_ID } from "lib/types";
@@ -49,9 +51,6 @@ const Detail: FC = memo(() => {
       ? { mode: "month", date: dayjs() }
       : { mode: "all" },
   );
-  const [recordList, setRecordList] = useState<RecordItem[]>([]);
-  const [recordGroup, setRecordGroup] = useState<DayGroup[]>([]);
-  const [amount, setAmount] = useState({ "+": 0, "-": 0 });
 
   useEffect(() => {
     if (currentLedgerId === MAIN_LEDGER_ID) {
@@ -63,36 +62,32 @@ const Detail: FC = memo(() => {
     }
   }, [currentLedgerId]);
 
-  useEffect(() => {
+  // 同步派生，避免 useEffect 首帧 recordGroup=[] 闪「暂无记录」
+  const recordList = useMemo(() => {
     let rs = records || [];
     if (period.mode === "month") {
       rs = filterDateRecord(rs, period.date.format("YYYY年MM月"), "month");
     } else if (period.mode === "year") {
       rs = filterDateRecord(rs, `${period.year}年`, "year");
     }
-    setRecordList(rs);
+    return rs;
   }, [records, period, filterDateRecord]);
 
-  useEffect(() => {
+  const amount = useMemo(() => {
     const groups = categoryRecords(recordList);
-    setAmount({ "+": getAmount(groups["+"]), "-": getAmount(groups["-"]) });
+    return { "+": getAmount(groups["+"]), "-": getAmount(groups["-"]) };
   }, [recordList, categoryRecords, getAmount]);
 
-  useEffect(() => {
+  const recordGroup = useMemo(() => {
     const map: { [key: string]: RecordItem[] } = {};
     recordList.forEach((item) => {
       const day = dayjs(item.createAt).format("YYYY-MM-DD");
-      if (!map[day]) {
-        map[day] = [];
-      }
+      if (!map[day]) map[day] = [];
       map[day].push(item);
     });
-    setRecordGroup(
-      Object.keys(map).map((date) => ({
-        date,
-        items: map[date],
-      })),
-    );
+    return Object.keys(map)
+      .sort((a, b) => (a < b ? 1 : -1))
+      .map((date) => ({ date, items: map[date] })) as DayGroup[];
   }, [recordList]);
 
   const emptyState = useMemo(() => {
@@ -124,19 +119,24 @@ const Detail: FC = memo(() => {
           </ol>
         </Header>
         <Wrapper>
-          {recordGroup.length === 0 ? (
-            <NotData text={emptyState.text} hint={emptyState.hint} />
-          ) : (
-            recordGroup.map((group) => (
-              <Records
-                onRemove={(id: number) => {
-                  deleteRecord(id);
-                }}
-                key={group.date}
-                records={group.items}
-              />
-            ))
-          )}
+          <DelayedReady
+            resetKey={currentLedgerId}
+            skeleton={<DetailPageSkeleton />}
+          >
+            {recordGroup.length === 0 ? (
+              <NotData text={emptyState.text} hint={emptyState.hint} />
+            ) : (
+              recordGroup.map((group) => (
+                <Records
+                  onRemove={(id: number) => {
+                    deleteRecord(id);
+                  }}
+                  key={group.date}
+                  records={group.items}
+                />
+              ))
+            )}
+          </DelayedReady>
         </Wrapper>
       </Layout>
       <OpenRecordButton onClick={() => setVisibleAccounts(true)} />

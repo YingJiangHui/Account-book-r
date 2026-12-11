@@ -83,3 +83,16 @@ textarea {
   background: transparent;
   color: inherit;
 }
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+.animate-pulse {
+  animation: skeleton-shimmer 1.2s ease-in-out infinite;
+}

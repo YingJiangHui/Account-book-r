@@ -9,7 +9,7 @@ import React, {
 import { Plus, X } from "components/icons";
 import Context from "contexts/context";
 import MainTagIcon from "lib/mainTagIcon";
-import { BaseCategory, ExploreTag } from "lib/types";
+import { BaseCategory, ExploreTag, isOverlayMainTag } from "lib/types";
 import { cn } from "lib/utils";
 import { Button } from "components/ui/button";
 import {
@@ -227,32 +227,67 @@ const CategoryPicker: FC<Props> = ({
     return allRecords.filter((r) => r.exploreId === pendingDelete.id).length;
   }, [allRecords, pendingDelete]);
 
+  const exploreParent = exploreId
+    ? findExploreTag(exploreId)?.parent || ""
+    : "";
+
   const openSubDialog = (parentId: string) => {
+    if (isOverlayMainTag(parentId)) {
+      // 探索/其他：只打开子弹，不改动衣食住行 base
+      setSubDialogParent(parentId);
+      return;
+    }
     const keepExplore =
-      exploreId && findExploreTag(exploreId)?.parent === parentId
+      exploreId &&
+      (findExploreTag(exploreId)?.parent === parentId ||
+        isOverlayMainTag(findExploreTag(exploreId)?.parent))
         ? exploreId
         : "";
     onChange({ base: parentId, exploreId: keepExplore, incomeTagId: "" });
     setSubDialogParent(parentId);
   };
 
+  /** 衣食住行：互斥；可保留探索/其他叠加子标签 */
   const selectBase = (id: string) => {
+    if (isOverlayMainTag(id)) return;
     const nextBase = base === id ? "" : id;
     if (!nextBase) {
-      onChange({ base: "", exploreId: "", incomeTagId: "" });
+      const keepOverlay =
+        exploreId && isOverlayMainTag(findExploreTag(exploreId)?.parent)
+          ? exploreId
+          : "";
+      onChange({ base: "", exploreId: keepOverlay, incomeTagId: "" });
       return;
     }
+    const subParent = findExploreTag(exploreId)?.parent;
     const keepExplore =
-      exploreId && findExploreTag(exploreId)?.parent === nextBase
+      exploreId && (subParent === nextBase || isOverlayMainTag(subParent))
         ? exploreId
         : "";
     onChange({ base: nextBase, exploreId: keepExplore, incomeTagId: "" });
   };
 
+  /** 探索/其他：与衣食住行并存；已选中则再点取消叠加，否则打开子标签 */
+  const selectOverlay = (id: string) => {
+    if (exploreParent === id) {
+      onChange({ exploreId: "" });
+      return;
+    }
+    openSubDialog(id);
+  };
+
   const selectSubTag = (tag: ExploreTag) => {
+    const nextExploreId = exploreId === tag.id ? "" : tag.id;
+    if (isOverlayMainTag(tag.parent)) {
+      onChange({
+        exploreId: nextExploreId,
+        incomeTagId: "",
+      });
+      return;
+    }
     onChange({
       base: tag.parent,
-      exploreId: exploreId === tag.id ? "" : tag.id,
+      exploreId: nextExploreId,
       incomeTagId: "",
     });
   };
@@ -349,19 +384,27 @@ const CategoryPicker: FC<Props> = ({
       style={TAG_NO_SELECT_STYLE}
     >
       <div className="flex gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {mainTags.map((item) => (
-          <MainTagButton
-            key={item.id}
-            id={item.id}
-            name={item.name}
-            selected={base === item.id}
-            onSelect={() => selectBase(item.id)}
-            onLongPress={() => openSubDialog(item.id)}
-          />
-        ))}
+        {mainTags.map((item) => {
+          const overlay = isOverlayMainTag(item.id);
+          const selected = overlay
+            ? exploreParent === item.id || subDialogParent === item.id
+            : base === item.id;
+          return (
+            <MainTagButton
+              key={item.id}
+              id={item.id}
+              name={item.name}
+              selected={selected}
+              onSelect={() =>
+                overlay ? selectOverlay(item.id) : selectBase(item.id)
+              }
+              onLongPress={() => openSubDialog(item.id)}
+            />
+          );
+        })}
       </div>
       <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] text-muted">
-        <span>长按主标签选择子标签</span>
+        <span>探索/其他可与衣食住行同选；长按选子标签</span>
         {selectedSub ? (
           <span className="inline-flex max-w-[55%] items-center gap-1 rounded-full border border-primary/30 bg-primary-soft px-2 py-0.5 text-primary-deep">
             <button

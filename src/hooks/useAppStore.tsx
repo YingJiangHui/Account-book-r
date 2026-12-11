@@ -22,6 +22,7 @@ import {
   RecordItem,
   ThemeKey,
   normalizeExploreTag,
+  isOverlayMainTag,
   normalizeMainTags,
   normalizeRecord,
   normalizeVoucherIds,
@@ -355,7 +356,14 @@ const useAppStore = (): AppStore => {
     if (main) parts.push(main.name);
     if (record.exploreId) {
       const sub = findExploreTag(record.exploreId);
-      if (sub) parts.push(sub.text);
+      if (sub) {
+        // 叠加维度（探索/其他）在无 base 或与 base 不同时带上父级名
+        if (isOverlayMainTag(sub.parent) && (!main || main.id !== sub.parent)) {
+          const overlay = findMainTag(sub.parent);
+          if (overlay) parts.push(overlay.name);
+        }
+        parts.push(sub.text);
+      }
     }
     return parts.join(" · ") || "未分类";
   };

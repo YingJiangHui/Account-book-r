@@ -3,6 +3,8 @@ import Layout from "../component/common/Layout";
 import CollectAccounts from "../component/StatisticsComponent/CollectAccounts";
 import AccountsRateOfTag from "../component/StatisticsComponent/AccountsRateOfTag";
 import AccountsCompareChart from "../component/StatisticsComponent/AccountsCompareChart";
+import DelayedReady from "../component/common/DelayedReady";
+import { StatisticsPageSkeleton } from "../component/common/Skeleton";
 import dayjs from "dayjs";
 import Context from "contexts/context";
 import { MAIN_LEDGER_ID } from "lib/types";
@@ -30,8 +32,6 @@ const Statistics = memo(() => {
       ? { mode: "month", date: dayjs() }
       : { mode: "all" },
   );
-  const [recordList, setRecordList] = useState<RecordItem[]>([]);
-  const [amount, setAmount] = useState({ "+": 0, "-": 0 });
 
   useEffect(() => {
     setStatsLedgerId(currentLedgerId);
@@ -47,21 +47,24 @@ const Statistics = memo(() => {
     [allRecords, statsLedgerId],
   );
 
-  useEffect(() => {
-    let rs = ledgerRecords;
+  const recordList = useMemo(() => {
     if (period.mode === "month") {
-      rs = filterDateRecord(
+      return filterDateRecord(
         ledgerRecords,
         period.date.format("YYYY年MM月"),
         "month",
       );
-    } else if (period.mode === "year") {
-      rs = filterDateRecord(ledgerRecords, `${period.year}年`, "year");
     }
-    const obj = categoryRecords(rs);
-    setRecordList(rs);
-    setAmount({ "+": getAmount(obj["+"]), "-": getAmount(obj["-"]) });
-  }, [ledgerRecords, period, filterDateRecord, getAmount, categoryRecords]);
+    if (period.mode === "year") {
+      return filterDateRecord(ledgerRecords, `${period.year}年`, "year");
+    }
+    return ledgerRecords;
+  }, [ledgerRecords, period, filterDateRecord]);
+
+  const amount = useMemo(() => {
+    const obj = categoryRecords(recordList);
+    return { "+": getAmount(obj["+"]), "-": getAmount(obj["-"]) };
+  }, [recordList, categoryRecords, getAmount]);
 
   const chartAmount = useMemo(() => {
     const raw = computerAmount(recordList, "tag");
@@ -108,63 +111,70 @@ const Statistics = memo(() => {
 
   return (
     <Layout>
-      <div className="space-y-2 bg-white px-4 py-3">
-        <div className="text-sm text-muted">
-          统计账本 · {selectedLedger?.name}
+      <DelayedReady
+        resetKey={statsLedgerId}
+        skeleton={<StatisticsPageSkeleton />}
+      >
+        <div className="space-y-2 bg-white px-4 py-3">
+          <div className="text-sm text-muted">
+            统计账本 · {selectedLedger?.name}
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {orderedLedgers.map((ledger) => (
+              <button
+                key={ledger.id}
+                type="button"
+                className={cn(
+                  "whitespace-nowrap rounded-full border px-3 py-1.5 text-xs",
+                  statsLedgerId === ledger.id
+                    ? "border-primary bg-primary text-white"
+                    : "border-border bg-card text-muted",
+                )}
+                onClick={() => {
+                  setStatsLedgerId(ledger.id);
+                  if (ledger.id === MAIN_LEDGER_ID) {
+                    setPeriod({ mode: "month", date: dayjs() });
+                  } else {
+                    setPeriod({ mode: "all" });
+                  }
+                }}
+              >
+                <span
+                  className="mr-1 inline-block h-2 w-2 rounded-full"
+                  style={{
+                    background: themePresets[ledger.themeKey].primary,
+                  }}
+                />
+                {ledger.name}
+                {ledger.archived ? "（归档）" : ""}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {orderedLedgers.map((ledger) => (
-            <button
-              key={ledger.id}
-              type="button"
-              className={cn(
-                "whitespace-nowrap rounded-full border px-3 py-1.5 text-xs",
-                statsLedgerId === ledger.id
-                  ? "border-primary bg-primary text-white"
-                  : "border-border bg-card text-muted",
-              )}
-              onClick={() => {
-                setStatsLedgerId(ledger.id);
-                if (ledger.id === MAIN_LEDGER_ID) {
-                  setPeriod({ mode: "month", date: dayjs() });
-                } else {
-                  setPeriod({ mode: "all" });
-                }
-              }}
-            >
-              <span
-                className="mr-1 inline-block h-2 w-2 rounded-full"
-                style={{ background: themePresets[ledger.themeKey].primary }}
-              />
-              {ledger.name}
-              {ledger.archived ? "（归档）" : ""}
-            </button>
-          ))}
-        </div>
-      </div>
 
-      <CollectAccounts
-        onChange={(value) => setPeriod(value)}
-        value={amount}
-        period={period}
-      />
+        <CollectAccounts
+          onChange={(value) => setPeriod(value)}
+          value={amount}
+          period={period}
+        />
 
-      <AccountsRateOfTag value={chartAmount} totalAmount={amount} />
+        <AccountsRateOfTag value={chartAmount} totalAmount={amount} />
 
-      <AccountsCompareChart
-        startDate={chartDate}
-        title="每日对比"
-        unitTime="day"
-        value={computerAmount(recordList, "day")}
-        themeKey={selectedLedger?.themeKey}
-      />
-      <AccountsCompareChart
-        startDate={chartDate}
-        title="每月对比"
-        unitTime="month"
-        value={computerAmount(ledgerRecords, "month")}
-        themeKey={selectedLedger?.themeKey}
-      />
+        <AccountsCompareChart
+          startDate={chartDate}
+          title="每日对比"
+          unitTime="day"
+          value={computerAmount(recordList, "day")}
+          themeKey={selectedLedger?.themeKey}
+        />
+        <AccountsCompareChart
+          startDate={chartDate}
+          title="每月对比"
+          unitTime="month"
+          value={computerAmount(ledgerRecords, "month")}
+          themeKey={selectedLedger?.themeKey}
+        />
+      </DelayedReady>
     </Layout>
   );
 });
