@@ -311,9 +311,9 @@ const useAppStore = (): AppStore => {
     const id = `main-${nextId("mainTagMaxId")}`;
     const tag: MainTag = { id, name: name.trim() };
     setMainTags((ts) => {
-      const doctorIndex = ts.findIndex((item) => item.id === "医");
-      if (doctorIndex < 0) return [...ts, tag];
-      return [...ts.slice(0, doctorIndex), tag, ...ts.slice(doctorIndex)];
+      const otherIndex = ts.findIndex((item) => item.id === "其他");
+      if (otherIndex < 0) return [...ts, tag];
+      return [...ts.slice(0, otherIndex), tag, ...ts.slice(otherIndex)];
     });
     return tag;
   };

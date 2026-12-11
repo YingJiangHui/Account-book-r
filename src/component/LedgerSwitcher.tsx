@@ -1,20 +1,25 @@
-import React, {useContext, useMemo, useState} from 'react';
-import {ChevronDown, Plus} from 'components/icons';
-import Context from 'contexts/context';
-import {themePresets} from 'lib/themeTokens';
-import {ThemeKey} from 'lib/types';
-import monetaryUnit from 'lib/monetaryUnitFormat';
-import {Button} from 'components/ui/button';
-import {Dialog, DialogContent, DialogHeader, DialogTitle} from 'components/ui/dialog';
-import {Input} from 'components/ui/input';
-import ThemeColorPicker from 'component/ThemeColorPicker';
-import {cn} from 'lib/utils';
+import React, { useContext, useMemo, useState } from "react";
+import { ChevronDown, Plus } from "components/icons";
+import Context from "contexts/context";
+import { themePresets } from "lib/themeTokens";
+import { ThemeKey } from "lib/types";
+import monetaryUnit from "lib/monetaryUnitFormat";
+import { Button } from "components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "components/ui/dialog";
+import { Input } from "components/ui/input";
+import ThemeColorPicker from "component/ThemeColorPicker";
+import { cn } from "lib/utils";
 
 type Props = {
   className?: string;
 };
 
-const LedgerSwitcher: React.FC<Props> = ({className}) => {
+const LedgerSwitcher: React.FC<Props> = ({ className }) => {
   const {
     ledgers,
     currentLedger,
@@ -27,17 +32,17 @@ const LedgerSwitcher: React.FC<Props> = ({className}) => {
   } = useContext(Context);
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [name, setName] = useState('');
-  const [themeKey, setThemeKey] = useState<ThemeKey>('gold');
+  const [name, setName] = useState("");
+  const [themeKey, setThemeKey] = useState<ThemeKey>("gold");
 
   const activeLedgers = useMemo(
-    () => ledgers.filter((l) => !l.archived || l.id === 'main'),
-    [ledgers]
+    () => ledgers.filter((l) => !l.archived || l.id === "main"),
+    [ledgers],
   );
 
   const spendOf = (ledgerId: string) => {
     const rs = allRecords.filter((r) => r.ledgerId === ledgerId);
-    return getAmount(categoryRecords(rs)['-']);
+    return getAmount(categoryRecords(rs)["-"]);
   };
 
   return (
@@ -45,14 +50,14 @@ const LedgerSwitcher: React.FC<Props> = ({className}) => {
       <button
         type="button"
         className={cn(
-          'inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold text-white',
-          className
+          "inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold text-white",
+          className,
         )}
         onClick={() => setOpen(true)}
       >
         <span
           className="h-2.5 w-2.5 rounded-full"
-          style={{background: themePresets[currentLedger.themeKey].primary}}
+          style={{ background: themePresets[currentLedger.themeKey].primary }}
         />
         <span>{currentLedger.name}</span>
         <ChevronDown className="h-4 w-4 opacity-80" />
@@ -69,10 +74,10 @@ const LedgerSwitcher: React.FC<Props> = ({className}) => {
                 key={ledger.id}
                 type="button"
                 className={cn(
-                  'flex w-full items-center justify-between rounded-xl border px-3 py-3 text-left',
+                  "flex w-full items-center justify-between rounded-xl border px-3 py-3 text-left",
                   ledger.id === currentLedgerId
-                    ? 'border-primary bg-primary-soft'
-                    : 'border-border bg-card'
+                    ? "border-primary bg-primary-soft"
+                    : "border-border bg-card",
                 )}
                 onClick={() => {
                   setCurrentLedgerId(ledger.id);
@@ -82,7 +87,9 @@ const LedgerSwitcher: React.FC<Props> = ({className}) => {
                 <div className="flex items-center gap-3">
                   <span
                     className="h-3 w-3 rounded-full"
-                    style={{background: themePresets[ledger.themeKey].primary}}
+                    style={{
+                      background: themePresets[ledger.themeKey].primary,
+                    }}
                   />
                   <span className="font-medium">{ledger.name}</span>
                 </div>
@@ -113,7 +120,7 @@ const LedgerSwitcher: React.FC<Props> = ({className}) => {
           </DialogHeader>
           <div className="space-y-4">
             <Input
-              placeholder="例如：长春滑雪"
+              placeholder="为亲属、一次旅行...创建账本"
               value={name}
               maxLength={16}
               onChange={(e) => setName(e.target.value)}
@@ -124,8 +131,8 @@ const LedgerSwitcher: React.FC<Props> = ({className}) => {
               disabled={!name.trim()}
               onClick={() => {
                 createLedger(name.trim(), themeKey);
-                setName('');
-                setThemeKey('gold');
+                setName("");
+                setThemeKey("gold");
                 setCreating(false);
               }}
             >

@@ -97,14 +97,17 @@ export type AppData = {
 
 export const MAIN_LEDGER_ID = "main";
 
-/** 默认主标签：衣食住行、其他，医放在最后 */
+/**
+ * 默认主标签：
+ * 衣食住行 = 基本需求；探索 = 精神/能力探索；其他 = 基本需求外的杂项
+ */
 export const DEFAULT_MAIN_TAGS: MainTag[] = [
   { id: "衣", name: "衣" },
   { id: "食", name: "食" },
   { id: "住", name: "住" },
   { id: "行", name: "行" },
+  { id: "探索", name: "探索" },
   { id: "其他", name: "其他" },
-  { id: "医", name: "医" },
 ];
 
 export const DEFAULT_EXPLORE_TAGS: ExploreTag[] = [
@@ -116,7 +119,7 @@ export const DEFAULT_EXPLORE_TAGS: ExploreTag[] = [
 export function normalizeExploreTag(
   tag: Partial<ExploreTag> & Pick<ExploreTag, "id" | "text">,
 ): ExploreTag {
-  const parent = tag.parent === "探索" ? "其他" : tag.parent;
+  const parent = tag.parent === "医" ? "其他" : tag.parent;
   return {
     id: tag.id,
     text: tag.text,
@@ -135,7 +138,11 @@ export function normalizeMainTags(raw: MainTag[] | undefined): MainTag[] {
 
 export const DEFAULT_INCOME_TAGS: IncomeTag[] = [
   { id: "income-1", text: "薪水" },
-  { id: "income-2", text: "其他" },
+  { id: "income-2", text: "理财" },
+  { id: "income-3", text: "奖金" },
+  { id: "income-4", text: "退款" },
+  { id: "income-5", text: "转账" },
+  { id: "income-6", text: "其他" },
 ];
 
 export const DEFAULT_MAIN_LEDGER: Ledger = {

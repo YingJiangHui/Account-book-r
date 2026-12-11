@@ -4,14 +4,40 @@ import {
   DEFAULT_EXPLORE_TAGS,
   DEFAULT_INCOME_TAGS,
   DEFAULT_MAIN_LEDGER,
+  DEFAULT_MAIN_TAGS,
   ExploreTag,
+  IncomeTag,
   MAIN_LEDGER_ID,
+  MainTag,
   BaseCategory,
   normalizeExploreTag,
   normalizeMainTags,
   normalizeRecord,
   normalizeVoucherIds,
 } from "./types";
+
+/** 为已有本地数据补齐默认收入标签（不覆盖用户自定义） */
+function ensureDefaultIncomeTags(data: AppData): AppData {
+  const byText = new Map(data.incomeTags.map((t) => [t.text, t]));
+  let maxId = data.meta.incomeTagMaxId || data.incomeTags.length;
+  const next: IncomeTag[] = [];
+  DEFAULT_INCOME_TAGS.forEach((def) => {
+    const existing = byText.get(def.text);
+    if (existing) {
+      next.push(existing);
+      byText.delete(def.text);
+      return;
+    }
+    maxId += 1;
+    next.push({ id: `income-${maxId}`, text: def.text });
+  });
+  byText.forEach((tag) => next.push(tag));
+  return {
+    ...data,
+    incomeTags: next,
+    meta: { ...data.meta, incomeTagMaxId: maxId },
+  };
+}
 
 const DB_NAME = "account-book";
 const DB_VERSION = 2;
@@ -107,7 +133,7 @@ const legacyBaseMap: Record<string, BaseCategory> = {
   住房: "住",
   生活缴费: "住",
   旅行: "行",
-  医疗: "医",
+  医疗: "其他",
   娱乐: "",
   学习: "",
   运动健身: "",
@@ -279,9 +305,9 @@ function migrateExploreTagsV2(data: AppData): AppData {
     const sub = normalized.exploreId
       ? exploreTags.find((tag) => tag.id === normalized.exploreId)
       : undefined;
-    let base = normalized.base === "探索" ? "其他" : normalized.base;
+    let base = normalized.base === "医" ? "其他" : normalized.base;
     if (!base && sub) {
-      base = sub.parent;
+      base = sub.parent === "医" ? "其他" : sub.parent;
     }
     return { ...normalized, base };
   });
@@ -297,6 +323,43 @@ function migrateExploreTagsV2(data: AppData): AppData {
       mainTagMaxId:
         typeof data.meta.mainTagMaxId === "number" ? data.meta.mainTagMaxId : 0,
     },
+  };
+}
+
+/** 主标签：补齐探索、去掉医；旧「医」账单归入其他 */
+function ensureDefaultMainTags(data: AppData): AppData {
+  const byId = new Map(data.mainTags.map((t) => [t.id, t]));
+  const next: MainTag[] = [];
+  DEFAULT_MAIN_TAGS.forEach((def) => {
+    const existing = byId.get(def.id);
+    if (existing) {
+      next.push(existing);
+      byId.delete(def.id);
+      return;
+    }
+    next.push({ ...def });
+  });
+  byId.forEach((tag, id) => {
+    if (id === "医") return;
+    next.push(tag);
+  });
+
+  const records = data.records.map((record) => {
+    const normalized = normalizeRecord(record);
+    if (normalized.base !== "医") return normalized;
+    return { ...normalized, base: "其他" };
+  });
+  const exploreTags = data.exploreTags.map((tag) => {
+    const normalized = normalizeExploreTag(tag);
+    if (normalized.parent !== "医") return normalized;
+    return { ...normalized, parent: "其他" };
+  });
+
+  return {
+    ...data,
+    mainTags: next,
+    records,
+    exploreTags,
   };
 }
 
@@ -388,21 +451,27 @@ export function collectVoucherIds(data: AppData): string[] {
 export async function initDb(): Promise<AppData> {
   const existing = await idbGet<AppData>("appData");
   if (existing && existing.version === 2 && Array.isArray(existing.records)) {
-    memory = migrateExploreTagsV2({
-      ...existing,
-      records: existing.records.map((r) => normalizeRecord(r)),
-      ledgers: existing.ledgers.map((l) => ({ ...l })),
-      exploreTags: existing.exploreTags.map((t) => normalizeExploreTag(t)),
-      incomeTags: existing.incomeTags.map((t) => ({ ...t })),
-      mainTags: normalizeMainTags(existing.mainTags),
-      meta: { ...existing.meta },
-    });
+    memory = ensureDefaultMainTags(
+      ensureDefaultIncomeTags(
+        migrateExploreTagsV2({
+          ...existing,
+          records: existing.records.map((r) => normalizeRecord(r)),
+          ledgers: existing.ledgers.map((l) => ({ ...l })),
+          exploreTags: existing.exploreTags.map((t) => normalizeExploreTag(t)),
+          incomeTags: existing.incomeTags.map((t) => ({ ...t })),
+          mainTags: normalizeMainTags(existing.mainTags),
+          meta: { ...existing.meta },
+        }),
+      ),
+    );
     await persist(memory);
     await pruneOrphanVouchers(collectVoucherIds(memory));
     return memory;
   }
 
-  const migrated = migrateFromLocalStorage();
+  const migrated = ensureDefaultMainTags(
+    ensureDefaultIncomeTags(migrateFromLocalStorage()),
+  );
   memory = migrated;
   await persist(migrated);
   return memory;
