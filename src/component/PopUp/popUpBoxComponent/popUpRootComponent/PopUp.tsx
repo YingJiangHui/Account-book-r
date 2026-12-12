@@ -1,5 +1,5 @@
 import styled from "styled-components";
-import React, { FC, useEffect, useRef, useState } from "react";
+import React, { FC, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CSSTransition } from "react-transition-group";
 import "../../../../style/animation.scss";
 import cn from "classnames";
@@ -10,7 +10,7 @@ const Wrapper = styled.div`
   flex-direction: column;
   height: 100%;
 `;
-const Container = styled.div`
+const Container = styled.div<{ $maxHeightPx?: number }>`
   width: 100%;
   max-width: 500px;
   background: #fff;
@@ -25,8 +25,9 @@ const Container = styled.div`
   display: flex;
   flex-direction: column;
   height: auto;
-  max-height: 90vh;
-  max-height: 90svh;
+  /* 打开后用像素封顶，避免子 Dialog 触发视口变化时 svh/vh 重算导致高度跳动 */
+  max-height: ${(p) =>
+    p.$maxHeightPx ? `${p.$maxHeightPx}px` : "min(90vh, 90svh)"};
 `;
 type Props = {
   show: boolean;
@@ -38,12 +39,23 @@ type Props = {
 
 const PopUp: FC<Props> = ({ show, children, style, className, isVisible }) => {
   const [visible, setVisible] = useState(false);
+  const [maxHeightPx, setMaxHeightPx] = useState<number | undefined>();
   // 必须用 ref：长按打开子弹会触发重渲染，普通变量 startY 会被重置为 0，
   // touchEnd 时 endY - 0 常 > 100，误判为下滑关闭记账抽屉
   const startYRef = useRef(0);
   useEffect(() => {
     setVisible(show);
   }, [show]);
+
+  useLayoutEffect(() => {
+    if (!visible) {
+      setMaxHeightPx(undefined);
+      return;
+    }
+    // 仅在抽屉打开瞬间锁定上限，后续视口变化不再改高度
+    setMaxHeightPx(Math.round(window.innerHeight * 0.9));
+  }, [visible]);
+
   const touchStart = (e: React.TouchEvent) => {
     startYRef.current = e.targetTouches[0].clientY;
   };
@@ -77,7 +89,11 @@ const PopUp: FC<Props> = ({ show, children, style, className, isVisible }) => {
         in={visible}
       >
         <Wrapper>
-          <Container className={cn(className)} style={style}>
+          <Container
+            className={cn(className)}
+            style={style}
+            $maxHeightPx={maxHeightPx}
+          >
             {children}
           </Container>
         </Wrapper>

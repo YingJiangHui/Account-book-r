@@ -81,14 +81,13 @@ const Mine = () => {
   const [editMainId, setEditMainId] = useState<string | null>(null);
   const [editMainName, setEditMainName] = useState("");
   const [deleteMainId, setDeleteMainId] = useState<string | null>(null);
-  const [addSubParentId, setAddSubParentId] = useState<string | null>(null);
   const [addSubName, setAddSubName] = useState("");
   const [pendingDeleteSub, setPendingDeleteSub] = useState<ExploreTag | null>(
     null,
   );
 
   const deleteMain = mainTags.find((tag) => tag.id === deleteMainId);
-  const addSubParent = mainTags.find((tag) => tag.id === addSubParentId);
+  const editMain = mainTags.find((tag) => tag.id === editMainId);
   const deletingLedger = ledgers.find((ledger) => ledger.id === deleteLedgerId);
   const deleteLedgerRecordCount = useMemo(() => {
     if (!deleteLedgerId) return 0;
@@ -119,6 +118,7 @@ const Mine = () => {
     });
     return map;
   }, [exploreTags]);
+  const editMainChildren = editMainId ? childrenByParent[editMainId] || [] : [];
 
   const active = useMemo(() => ledgers.filter((l) => !l.archived), [ledgers]);
   const archived = useMemo(() => ledgers.filter((l) => l.archived), [ledgers]);
@@ -198,7 +198,7 @@ const Mine = () => {
           <section className="rounded-2xl border border-border bg-card p-4">
             <h2 className="text-base font-semibold">主标签</h2>
             <p className="mt-1 text-xs text-muted">
-              记账时横向排列。子标签在此增删；记账面板仅可新增，避免误删。
+              记账时横向排列。点编辑可改名并管理子标签；记账面板仅可新增子标签。
             </p>
             <div className="mt-3 flex gap-2">
               <Input
@@ -218,73 +218,35 @@ const Mine = () => {
               </Button>
             </div>
             <div className="mt-3 divide-y divide-border">
-              {mainTags.map((tag) => {
-                const children = childrenByParent[tag.id] || [];
-                return (
-                  <div key={tag.id} className="py-2">
-                    <div className="flex items-center gap-2">
-                      <MainTagIcon id={tag.id} />
-                      <span className="min-w-0 flex-1 truncate text-sm">
-                        {tag.name}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`新增${tag.name}子标签`}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
-                        onClick={() => {
-                          setAddSubParentId(tag.id);
-                          setAddSubName("");
-                        }}
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
-                        onClick={() => {
-                          setEditMainId(tag.id);
-                          setEditMainName(tag.name);
-                        }}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
-                        onClick={() => setDeleteMainId(tag.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                    {children.length > 0 ? (
-                      <ul className="mt-1.5 space-y-1 pl-7">
-                        {children.map((sub) => (
-                          <li
-                            key={sub.id}
-                            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-muted"
-                          >
-                            <span className="min-w-0 flex-1 truncate text-foreground">
-                              {sub.text}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={`删除子标签${sub.text}`}
-                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
-                              onClick={() => setPendingDeleteSub(sub)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="mt-1 pl-7 text-[11px] text-muted">
-                        暂无子标签
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
+              {mainTags.map((tag) => (
+                <div key={tag.id} className="flex items-center gap-2 py-2">
+                  <MainTagIcon id={tag.id} />
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {tag.name}
+                  </span>
+                  <span className="shrink-0 text-[11px] text-muted">
+                    {(childrenByParent[tag.id] || []).length} 个子标签
+                  </span>
+                  <button
+                    type="button"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                    onClick={() => {
+                      setEditMainId(tag.id);
+                      setEditMainName(tag.name);
+                      setAddSubName("");
+                    }}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                    onClick={() => setDeleteMainId(tag.id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
             </div>
           </section>
 
@@ -442,62 +404,81 @@ const Mine = () => {
 
       <Dialog
         open={Boolean(editMainId)}
-        onOpenChange={(open) => !open && setEditMainId(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditMainId(null);
+            setAddSubName("");
+          }
+        }}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[75vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>编辑主标签</DialogTitle>
+            <DialogTitle>编辑「{editMain?.name}」</DialogTitle>
           </DialogHeader>
+          <label className="mb-1 block text-xs text-muted">名称</label>
           <Input
             value={editMainName}
             maxLength={6}
             onChange={(e) => setEditMainName(e.target.value)}
           />
           <Button
-            className="mt-4 w-full"
+            className="mt-3 w-full"
             disabled={!editMainName.trim()}
             onClick={() => {
               if (!editMainId) return;
               updateMainTag(editMainId, editMainName);
-              setEditMainId(null);
             }}
           >
-            保存
+            保存名称
           </Button>
-        </DialogContent>
-      </Dialog>
 
-      <Dialog
-        open={Boolean(addSubParentId)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setAddSubParentId(null);
-            setAddSubName("");
-          }
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>新增「{addSubParent?.name}」子标签</DialogTitle>
-          </DialogHeader>
-          <Input
-            value={addSubName}
-            maxLength={8}
-            placeholder="子标签名称"
-            onChange={(e) => setAddSubName(e.target.value)}
-          />
-          <Button
-            className="mt-4 w-full"
-            disabled={!addSubName.trim() || !addSubParentId}
-            onClick={() => {
-              if (!addSubParentId) return;
-              createExploreTag(addSubName.trim(), addSubParentId);
-              setAddSubParentId(null);
-              setAddSubName("");
-            }}
-          >
-            保存
-          </Button>
+          <div className="mt-5 border-t border-border pt-4">
+            <h3 className="text-sm font-medium text-foreground">子标签</h3>
+            <p className="mt-0.5 text-[11px] text-muted">
+              在此增删；删除有账单关联时会去掉账单上的子标签。
+            </p>
+            <div className="mt-3 flex gap-2">
+              <Input
+                value={addSubName}
+                maxLength={8}
+                placeholder="新子标签"
+                onChange={(e) => setAddSubName(e.target.value)}
+              />
+              <Button
+                disabled={!addSubName.trim() || !editMainId}
+                onClick={() => {
+                  if (!editMainId) return;
+                  createExploreTag(addSubName.trim(), editMainId);
+                  setAddSubName("");
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                添加
+              </Button>
+            </div>
+            <ul className="mt-3 divide-y divide-border">
+              {editMainChildren.length === 0 ? (
+                <li className="py-2 text-xs text-muted">暂无子标签</li>
+              ) : (
+                editMainChildren.map((sub) => (
+                  <li
+                    key={sub.id}
+                    className="flex items-center gap-2 py-2 text-sm"
+                  >
+                    <span className="min-w-0 flex-1 truncate">{sub.text}</span>
+                    <button
+                      type="button"
+                      aria-label={`删除子标签${sub.text}`}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                      onClick={() => setPendingDeleteSub(sub)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>
         </DialogContent>
       </Dialog>
 

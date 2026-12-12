@@ -19,8 +19,7 @@
 .popUp {
   width: 100%;
   max-width: 500px;
-  max-height: 90vh;
-  max-height: 90svh;
+  /* 具体 max-height 由 PopUp Container 像素锁定，避免视口单位跳动 */
   position: absolute;
   left: 0;
   right: 0;

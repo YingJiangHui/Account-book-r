@@ -21,8 +21,10 @@ import Context from "contexts/context";
 import { BaseCategory } from "lib/types";
 
 const ScrollPanel = styled.div`
-  max-height: 90vh;
-  max-height: 90svh;
+  /* 高度上限由外层 PopUp Container 像素锁定，此处只负责内部滚动 */
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;

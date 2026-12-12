@@ -199,16 +199,19 @@ const CategoryPicker: FC<Props> = ({
       setSubDialogParent(parentId);
       return;
     }
-    // 打开衣食住行子弹时选中该 base，但保留叠加子标签
+    // 打开衣食住行子弹时选中该 base，但保留叠加子标签；
+    // 已一致则不 onChange，避免抽屉内容高度跟着抖一下
     const keepExplore =
       exploreId && findExploreTag(exploreId)?.parent === parentId
         ? exploreId
         : "";
-    onChange({
-      base: parentId,
-      exploreId: keepExplore,
-      incomeTagId: "",
-    });
+    if (base !== parentId || exploreId !== keepExplore) {
+      onChange({
+        base: parentId,
+        exploreId: keepExplore,
+        incomeTagId: "",
+      });
+    }
     setSubDialogParent(parentId);
   };
 
