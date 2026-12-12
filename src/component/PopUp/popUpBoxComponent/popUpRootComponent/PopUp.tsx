@@ -26,7 +26,7 @@ const Container = styled.div`
   flex-direction: column;
   height: auto;
   max-height: 90vh;
-  max-height: 90dvh;
+  max-height: 90svh;
 `;
 type Props = {
   show: boolean;
@@ -63,6 +63,7 @@ const PopUp: FC<Props> = ({ show, children, style, className, isVisible }) => {
       }}
     >
       <Cover
+        mode="local"
         show={visible}
         onClick={() => {
           isVisible && isVisible(false);

@@ -29,6 +29,7 @@ import {
   Archive,
   Download,
   Pencil,
+  Plus,
   RotateCcw,
   Trash2,
   Upload,
@@ -42,6 +43,7 @@ import {
   downloadBlob,
   parseBackupFile,
 } from "lib/backupZip";
+import { ExploreTag } from "lib/types";
 
 const Mine = () => {
   const history = useHistory();
@@ -60,6 +62,8 @@ const Mine = () => {
     createMainTag,
     updateMainTag,
     deleteMainTag,
+    createExploreTag,
+    deleteExploreTag,
   } = useContext(Context);
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -77,8 +81,14 @@ const Mine = () => {
   const [editMainId, setEditMainId] = useState<string | null>(null);
   const [editMainName, setEditMainName] = useState("");
   const [deleteMainId, setDeleteMainId] = useState<string | null>(null);
+  const [addSubParentId, setAddSubParentId] = useState<string | null>(null);
+  const [addSubName, setAddSubName] = useState("");
+  const [pendingDeleteSub, setPendingDeleteSub] = useState<ExploreTag | null>(
+    null,
+  );
 
   const deleteMain = mainTags.find((tag) => tag.id === deleteMainId);
+  const addSubParent = mainTags.find((tag) => tag.id === addSubParentId);
   const deletingLedger = ledgers.find((ledger) => ledger.id === deleteLedgerId);
   const deleteLedgerRecordCount = useMemo(() => {
     if (!deleteLedgerId) return 0;
@@ -93,6 +103,22 @@ const Mine = () => {
     if (!deleteMainId) return 0;
     return exploreTags.filter((tag) => tag.parent === deleteMainId).length;
   }, [exploreTags, deleteMainId]);
+  const deleteSubLinkedCount = useMemo(() => {
+    if (!pendingDeleteSub) return 0;
+    return allRecords.filter(
+      (record) =>
+        record.exploreId === pendingDeleteSub.id ||
+        record.overlayExploreId === pendingDeleteSub.id,
+    ).length;
+  }, [allRecords, pendingDeleteSub]);
+  const childrenByParent = useMemo(() => {
+    const map: { [parentId: string]: ExploreTag[] } = {};
+    exploreTags.forEach((tag) => {
+      if (!map[tag.parent]) map[tag.parent] = [];
+      map[tag.parent].push(tag);
+    });
+    return map;
+  }, [exploreTags]);
 
   const active = useMemo(() => ledgers.filter((l) => !l.archived), [ledgers]);
   const archived = useMemo(() => ledgers.filter((l) => l.archived), [ledgers]);
@@ -172,7 +198,7 @@ const Mine = () => {
           <section className="rounded-2xl border border-border bg-card p-4">
             <h2 className="text-base font-semibold">主标签</h2>
             <p className="mt-1 text-xs text-muted">
-              记账时横向排列。子标签仍挂在对应主标签下。
+              记账时横向排列。子标签在此增删；记账面板仅可新增，避免误删。
             </p>
             <div className="mt-3 flex gap-2">
               <Input
@@ -192,31 +218,73 @@ const Mine = () => {
               </Button>
             </div>
             <div className="mt-3 divide-y divide-border">
-              {mainTags.map((tag) => (
-                <div key={tag.id} className="flex items-center gap-2 py-2">
-                  <MainTagIcon id={tag.id} />
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    {tag.name}
-                  </span>
-                  <button
-                    type="button"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
-                    onClick={() => {
-                      setEditMainId(tag.id);
-                      setEditMainName(tag.name);
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
-                    onClick={() => setDeleteMainId(tag.id)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
+              {mainTags.map((tag) => {
+                const children = childrenByParent[tag.id] || [];
+                return (
+                  <div key={tag.id} className="py-2">
+                    <div className="flex items-center gap-2">
+                      <MainTagIcon id={tag.id} />
+                      <span className="min-w-0 flex-1 truncate text-sm">
+                        {tag.name}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`新增${tag.name}子标签`}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                        onClick={() => {
+                          setAddSubParentId(tag.id);
+                          setAddSubName("");
+                        }}
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                        onClick={() => {
+                          setEditMainId(tag.id);
+                          setEditMainName(tag.name);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                        onClick={() => setDeleteMainId(tag.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                    {children.length > 0 ? (
+                      <ul className="mt-1.5 space-y-1 pl-7">
+                        {children.map((sub) => (
+                          <li
+                            key={sub.id}
+                            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-muted"
+                          >
+                            <span className="min-w-0 flex-1 truncate text-foreground">
+                              {sub.text}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`删除子标签${sub.text}`}
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-transparent text-muted hover:bg-primary-soft hover:text-foreground"
+                              onClick={() => setPendingDeleteSub(sub)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-1 pl-7 text-[11px] text-muted">
+                        暂无子标签
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </section>
 
@@ -399,6 +467,40 @@ const Mine = () => {
         </DialogContent>
       </Dialog>
 
+      <Dialog
+        open={Boolean(addSubParentId)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAddSubParentId(null);
+            setAddSubName("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>新增「{addSubParent?.name}」子标签</DialogTitle>
+          </DialogHeader>
+          <Input
+            value={addSubName}
+            maxLength={8}
+            placeholder="子标签名称"
+            onChange={(e) => setAddSubName(e.target.value)}
+          />
+          <Button
+            className="mt-4 w-full"
+            disabled={!addSubName.trim() || !addSubParentId}
+            onClick={() => {
+              if (!addSubParentId) return;
+              createExploreTag(addSubName.trim(), addSubParentId);
+              setAddSubParentId(null);
+              setAddSubName("");
+            }}
+          >
+            保存
+          </Button>
+        </DialogContent>
+      </Dialog>
+
       <AlertDialog
         open={Boolean(deleteMainId)}
         onOpenChange={(open) => !open && setDeleteMainId(null)}
@@ -422,6 +524,37 @@ const Mine = () => {
               onClick={() => {
                 if (deleteMainId) deleteMainTag(deleteMainId);
                 setDeleteMainId(null);
+              }}
+            >
+              删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={Boolean(pendingDeleteSub)}
+        onOpenChange={(open) => !open && setPendingDeleteSub(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              删除子标签「{pendingDeleteSub?.text}」？
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteSubLinkedCount > 0
+                ? `有 ${deleteSubLinkedCount} 条账单使用该标签，删除后账单会去掉子标签，大类仍保留。`
+                : "删除后不可恢复，可随时重新添加。"}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setPendingDeleteSub(null)}>
+              取消
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (pendingDeleteSub) deleteExploreTag(pendingDeleteSub.id);
+                setPendingDeleteSub(null);
               }}
             >
               删除

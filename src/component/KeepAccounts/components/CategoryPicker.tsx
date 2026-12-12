@@ -19,16 +19,6 @@ import {
   DialogTitle,
 } from "components/ui/dialog";
 import { Input } from "components/ui/input";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "components/ui/alert-dialog";
 
 const LONG_PRESS_MS = 520;
 
@@ -137,50 +127,27 @@ type SubTagChipProps = {
   tag: ExploreTag;
   selected: boolean;
   onSelect: () => void;
-  onDeleteRequest: () => void;
 };
 
-const SubTagChip: FC<SubTagChipProps> = ({
-  tag,
-  selected,
-  onSelect,
-  onDeleteRequest,
-}) => {
+const SubTagChip: FC<SubTagChipProps> = ({ tag, selected, onSelect }) => {
   return (
-    <div
-      className="tag-no-select relative select-none"
+    <button
+      type="button"
+      className={cn(
+        "tag-no-select w-full rounded-xl border px-2 py-2.5 text-xs select-none",
+        selected
+          ? "border-primary bg-primary-soft text-primary-deep"
+          : "border-border bg-card text-foreground",
+      )}
       style={TAG_NO_SELECT_STYLE}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        clearTextSelection();
+      }}
+      onClick={onSelect}
     >
-      <button
-        type="button"
-        className={cn(
-          "tag-no-select w-full rounded-xl border px-2 py-2.5 text-xs select-none",
-          selected
-            ? "border-primary bg-primary-soft text-primary-deep"
-            : "border-border bg-card text-foreground",
-        )}
-        style={TAG_NO_SELECT_STYLE}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          clearTextSelection();
-        }}
-        onClick={onSelect}
-      >
-        <span className="pointer-events-none">{tag.text}</span>
-      </button>
-      <button
-        type="button"
-        aria-label={`删除${tag.text}`}
-        className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-card text-muted shadow-sm"
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          onDeleteRequest();
-        }}
-      >
-        <X className="h-3 w-3" />
-      </button>
-    </div>
+      <span className="pointer-events-none">{tag.text}</span>
+    </button>
   );
 };
 
@@ -199,14 +166,12 @@ const CategoryPicker: FC<Props> = ({
     allRecords,
     createExploreTag,
     createIncomeTag,
-    deleteExploreTag,
     findExploreTag,
     findMainTag,
   } = useContext(Context);
   const [subDialogParent, setSubDialogParent] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [newName, setNewName] = useState("");
-  const [pendingDelete, setPendingDelete] = useState<ExploreTag | null>(null);
 
   useEffect(() => {
     if (!subDialogParent) return;
@@ -228,15 +193,6 @@ const CategoryPicker: FC<Props> = ({
     ? findExploreTag(overlayExploreId)
     : undefined;
   const overlayParent = selectedOverlaySub?.parent || "";
-
-  const linkedCount = useMemo(() => {
-    if (!pendingDelete) return 0;
-    return allRecords.filter(
-      (r) =>
-        r.exploreId === pendingDelete.id ||
-        r.overlayExploreId === pendingDelete.id,
-    ).length;
-  }, [allRecords, pendingDelete]);
 
   const openSubDialog = (parentId: string) => {
     if (isOverlayMainTag(parentId)) {
@@ -295,15 +251,6 @@ const CategoryPicker: FC<Props> = ({
       exploreId: nextExploreId,
       incomeTagId: "",
     });
-  };
-
-  const confirmDelete = () => {
-    if (!pendingDelete) return;
-    const id = pendingDelete.id;
-    deleteExploreTag(id);
-    if (exploreId === id) onChange({ exploreId: "" });
-    if (overlayExploreId === id) onChange({ overlayExploreId: "" });
-    setPendingDelete(null);
   };
 
   const parentName = subDialogParent
@@ -507,7 +454,6 @@ const CategoryPicker: FC<Props> = ({
                   selectSubTag(tag);
                   setSubDialogParent(null);
                 }}
-                onDeleteRequest={() => setPendingDelete(tag)}
               />
             ))}
             <button
@@ -547,30 +493,6 @@ const CategoryPicker: FC<Props> = ({
           </Button>
         </DialogContent>
       </Dialog>
-
-      <AlertDialog
-        open={Boolean(pendingDelete)}
-        onOpenChange={(open) => !open && setPendingDelete(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              删除子标签「{pendingDelete?.text}」？
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {linkedCount > 0
-                ? `有 ${linkedCount} 条账单使用该标签，删除后账单会去掉子标签，大类仍保留。`
-                : "删除后不可恢复，可随时重新添加。"}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setPendingDelete(null)}>
-              取消
-            </AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete}>删除</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 };

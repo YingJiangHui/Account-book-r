@@ -22,7 +22,7 @@ import { BaseCategory } from "lib/types";
 
 const ScrollPanel = styled.div`
   max-height: 90vh;
-  max-height: 90dvh;
+  max-height: 90svh;
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
