@@ -21,13 +21,22 @@ type Props = {
   records: RecordItem[];
 };
 
-function iconOf(record: RecordItem) {
-  if (record.category === "+") return <Wallet className="h-5 w-5" />;
-  return <MainTagIcon id={record.base} />;
-}
-
 const Records: FC<Props> = (props) => {
-  const { recordLabel, categoryRecords, getAmount } = useContext(Context);
+  const { recordLabel, categoryRecords, getAmount, findExploreTag } =
+    useContext(Context);
+
+  const iconOf = (record: RecordItem) => {
+    if (record.category === "+") return <Wallet className="h-5 w-5" />;
+    // 仅有探索/其他叠加、无衣食住行 base 时，用叠加父级图标
+    let iconId = record.base;
+    if (!iconId && record.overlayExploreId) {
+      iconId = findExploreTag(record.overlayExploreId)?.parent || "";
+    }
+    if (!iconId && record.exploreId) {
+      iconId = findExploreTag(record.exploreId)?.parent || "";
+    }
+    return <MainTagIcon id={iconId} />;
+  };
   const [amount, setAmount] = useState<{ "+": number; "-": number }>({
     "+": 0,
     "-": 0,
