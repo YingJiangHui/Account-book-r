@@ -22,10 +22,10 @@ import {
   RecordItem,
   ThemeKey,
   normalizeExploreTag,
-  isOverlayMainTag,
   normalizeMainTags,
   normalizeRecord,
   normalizeVoucherIds,
+  splitOverlayExploreId,
 } from "lib/types";
 import { applyThemeKey } from "lib/themeTokens";
 import { moneyAdd, moneyRound, moneySum } from "lib/money";
@@ -102,12 +102,15 @@ const useAppStore = (): AppStore => {
   const [ready, setReady] = useState(true);
   const [tick, setTick] = useState(0);
   const data = getData();
-  const [records, setRecords] = useState<RecordItem[]>(() =>
-    sortRecord(data.records.map((r) => normalizeRecord(r))),
-  );
   const [exploreTags, setExploreTags] = useState<ExploreTag[]>(() =>
     data.exploreTags.map((t) => normalizeExploreTag(t)),
   );
+  const [records, setRecords] = useState<RecordItem[]>(() => {
+    const tags = data.exploreTags.map((t) => normalizeExploreTag(t));
+    return sortRecord(
+      data.records.map((r) => splitOverlayExploreId(normalizeRecord(r), tags)),
+    );
+  });
   const [incomeTags, setIncomeTags] = useState<IncomeTag[]>(() =>
     data.incomeTags.map((t) => ({ ...t })),
   );
@@ -170,18 +173,22 @@ const useAppStore = (): AppStore => {
     const id = nextId("recordMaxId");
     const createAt =
       record.createAt || dayjs(new Date()).format("YYYY-MM-DDTHH:mm:ss");
-    const next = normalizeRecord({
-      id,
-      category: record.category,
-      base: record.base || "",
-      exploreId: record.exploreId || "",
-      incomeTagId: record.incomeTagId || "",
-      amount: record.amount,
-      note: record.note || "",
-      createAt,
-      ledgerId: record.ledgerId || currentLedgerId,
-      voucherIds: normalizeVoucherIds(record.voucherIds),
-    });
+    const next = splitOverlayExploreId(
+      normalizeRecord({
+        id,
+        category: record.category,
+        base: record.base || "",
+        exploreId: record.exploreId || "",
+        overlayExploreId: record.overlayExploreId || "",
+        incomeTagId: record.incomeTagId || "",
+        amount: record.amount,
+        note: record.note || "",
+        createAt,
+        ledgerId: record.ledgerId || currentLedgerId,
+        voucherIds: normalizeVoucherIds(record.voucherIds),
+      }),
+      exploreTags,
+    );
     setRecords((rs) => sortRecord([...rs, next]));
   };
 
@@ -200,11 +207,14 @@ const useAppStore = (): AppStore => {
       sortRecord(
         rs.map((r) => {
           if (r.id !== id) return r;
-          const next = normalizeRecord({
-            ...r,
-            ...patch,
-            id,
-          });
+          const next = splitOverlayExploreId(
+            normalizeRecord({
+              ...r,
+              ...patch,
+              id,
+            }),
+            exploreTags,
+          );
           if (patch.voucherIds) {
             const keep = new Set(next.voucherIds);
             const removed = (r.voucherIds || []).filter(
@@ -239,11 +249,13 @@ const useAppStore = (): AppStore => {
         key =
           r.category === "+"
             ? r.incomeTagId || "其他"
-            : [r.base, r.exploreId].filter(Boolean).join("+") || "未分类";
+            : [r.base, r.exploreId, r.overlayExploreId]
+                .filter(Boolean)
+                .join("+") || "未分类";
       } else if (type === "base") {
         key = mainTags.find((tag) => tag.id === r.base)?.name || "未分类";
       } else if (type === "explore") {
-        key = r.exploreId || "无";
+        key = r.exploreId || r.overlayExploreId || "无";
       } else {
         key = dayjs(r.createAt).format(dateMap[type]);
       }
@@ -294,7 +306,14 @@ const useAppStore = (): AppStore => {
   const deleteExploreTag = (id: string) => {
     setExploreTags((ts) => ts.filter((t) => t.id !== id));
     setRecords((rs) =>
-      rs.map((r) => (r.exploreId === id ? { ...r, exploreId: "" } : r)),
+      rs.map((r) => {
+        if (r.exploreId !== id && r.overlayExploreId !== id) return r;
+        return {
+          ...r,
+          exploreId: r.exploreId === id ? "" : r.exploreId,
+          overlayExploreId: r.overlayExploreId === id ? "" : r.overlayExploreId,
+        };
+      }),
     );
   };
 
@@ -337,11 +356,13 @@ const useAppStore = (): AppStore => {
       rs.map((record) => {
         const clearBase = record.base === id;
         const clearSub = childIds.has(record.exploreId);
-        if (!clearBase && !clearSub) return record;
+        const clearOverlay = childIds.has(record.overlayExploreId);
+        if (!clearBase && !clearSub && !clearOverlay) return record;
         return {
           ...record,
           base: clearBase ? "" : record.base,
           exploreId: clearSub ? "" : record.exploreId,
+          overlayExploreId: clearOverlay ? "" : record.overlayExploreId,
         };
       }),
     );
@@ -356,13 +377,14 @@ const useAppStore = (): AppStore => {
     if (main) parts.push(main.name);
     if (record.exploreId) {
       const sub = findExploreTag(record.exploreId);
-      if (sub) {
-        // 叠加维度（探索/其他）在无 base 或与 base 不同时带上父级名
-        if (isOverlayMainTag(sub.parent) && (!main || main.id !== sub.parent)) {
-          const overlay = findMainTag(sub.parent);
-          if (overlay) parts.push(overlay.name);
-        }
-        parts.push(sub.text);
+      if (sub) parts.push(sub.text);
+    }
+    if (record.overlayExploreId) {
+      const overlaySub = findExploreTag(record.overlayExploreId);
+      if (overlaySub) {
+        const overlayMain = findMainTag(overlaySub.parent);
+        if (overlayMain) parts.push(overlayMain.name);
+        parts.push(overlaySub.text);
       }
     }
     return parts.join(" · ") || "未分类";
@@ -416,8 +438,15 @@ const useAppStore = (): AppStore => {
     const next = validateImport(raw);
     await replaceAllData(next);
     await pruneOrphanVouchers(collectVoucherIds(next));
-    setRecords(sortRecord(next.records.map((r) => normalizeRecord(r))));
-    setExploreTags(next.exploreTags.map((t) => normalizeExploreTag(t)));
+    const tags = next.exploreTags.map((t) => normalizeExploreTag(t));
+    setExploreTags(tags);
+    setRecords(
+      sortRecord(
+        next.records.map((r) =>
+          splitOverlayExploreId(normalizeRecord(r), tags),
+        ),
+      ),
+    );
     setIncomeTags(next.incomeTags.map((t) => ({ ...t })));
     setMainTags(normalizeMainTags(next.mainTags).map((tag) => ({ ...tag })));
     setLedgers(next.ledgers.map((l) => ({ ...l })));

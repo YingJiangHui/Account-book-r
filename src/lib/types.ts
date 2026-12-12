@@ -34,10 +34,15 @@ export type Ledger = {
 export type RecordItem = {
   id: number;
   category: Category;
-  /** 支出主标签 id，收入为空 */
+  /** 支出主标签 id（衣食住行），收入为空 */
   base: BaseCategory;
-  /** 支出子标签 id，未选为空字符串 */
+  /** 衣食住行下的子标签 id，未选为空字符串 */
   exploreId: string;
+  /**
+   * 探索/其他下的叠加子标签 id，可与 base+exploreId 并存；
+   * 未选为空字符串
+   */
+  overlayExploreId: string;
   /** 收入标签 id，支出为空字符串 */
   incomeTagId: string;
   amount: number;
@@ -67,6 +72,7 @@ export function normalizeRecord(
     category: raw.category,
     base: raw.base || "",
     exploreId: raw.exploreId || "",
+    overlayExploreId: raw.overlayExploreId || "",
     incomeTagId: raw.incomeTagId || "",
     amount: raw.amount,
     note: raw.note || "",
@@ -116,6 +122,24 @@ export const OVERLAY_MAIN_TAG_IDS = new Set(["探索", "其他"]);
 
 export const isOverlayMainTag = (id?: string | null): boolean =>
   Boolean(id && OVERLAY_MAIN_TAG_IDS.has(id));
+
+/**
+ * 旧数据把探索/其他子标签也写在 exploreId；拆到 overlayExploreId，与衣食住行子标签并存。
+ */
+export function splitOverlayExploreId(
+  record: RecordItem,
+  exploreTags: ExploreTag[],
+): RecordItem {
+  const next = { ...record };
+  if (!next.exploreId) return next;
+  const sub = exploreTags.find((tag) => tag.id === next.exploreId);
+  if (!sub || !isOverlayMainTag(sub.parent)) return next;
+  if (!next.overlayExploreId) {
+    next.overlayExploreId = next.exploreId;
+  }
+  next.exploreId = "";
+  return next;
+}
 
 export const DEFAULT_EXPLORE_TAGS: ExploreTag[] = [
   { id: "explore-1", text: "房租", parent: "住" },

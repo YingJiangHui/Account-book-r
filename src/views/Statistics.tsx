@@ -72,13 +72,15 @@ const Statistics = memo(() => {
       Object.fromEntries(
         Object.entries(side).map(([key, value]) => {
           if (key.includes("+")) {
-            const [base, exploreId] = key.split("+");
-            const baseName = findMainTag(base)?.name || base;
-            const subName = findExploreTag(exploreId)?.text || exploreId;
-            return [
-              `${baseName}${baseName && exploreId ? "·" : ""}${subName}`,
-              value,
-            ];
+            const label = key
+              .split("+")
+              .filter(Boolean)
+              .map(
+                (part) =>
+                  findMainTag(part)?.name || findExploreTag(part)?.text || part,
+              )
+              .join("·");
+            return [label, value];
           }
           const main = findMainTag(key);
           if (main) return [main.name, value];

@@ -52,10 +52,12 @@ type Props = {
   category: Category;
   base: BaseCategory;
   exploreId: string;
+  overlayExploreId: string;
   incomeTagId: string;
   onChange: (value: {
     base?: BaseCategory;
     exploreId?: string;
+    overlayExploreId?: string;
     incomeTagId?: string;
   }) => void;
 };
@@ -186,6 +188,7 @@ const CategoryPicker: FC<Props> = ({
   category,
   base,
   exploreId,
+  overlayExploreId,
   incomeTagId,
   onChange,
 }) => {
@@ -220,71 +223,73 @@ const CategoryPicker: FC<Props> = ({
     [exploreTags, subDialogParent],
   );
 
-  const selectedSub = exploreId ? findExploreTag(exploreId) : undefined;
+  const selectedBaseSub = exploreId ? findExploreTag(exploreId) : undefined;
+  const selectedOverlaySub = overlayExploreId
+    ? findExploreTag(overlayExploreId)
+    : undefined;
+  const overlayParent = selectedOverlaySub?.parent || "";
 
   const linkedCount = useMemo(() => {
     if (!pendingDelete) return 0;
-    return allRecords.filter((r) => r.exploreId === pendingDelete.id).length;
+    return allRecords.filter(
+      (r) =>
+        r.exploreId === pendingDelete.id ||
+        r.overlayExploreId === pendingDelete.id,
+    ).length;
   }, [allRecords, pendingDelete]);
-
-  const exploreParent = exploreId
-    ? findExploreTag(exploreId)?.parent || ""
-    : "";
 
   const openSubDialog = (parentId: string) => {
     if (isOverlayMainTag(parentId)) {
-      // 探索/其他：只打开子弹，不改动衣食住行 base
       setSubDialogParent(parentId);
       return;
     }
+    // 打开衣食住行子弹时选中该 base，但保留叠加子标签
     const keepExplore =
-      exploreId &&
-      (findExploreTag(exploreId)?.parent === parentId ||
-        isOverlayMainTag(findExploreTag(exploreId)?.parent))
+      exploreId && findExploreTag(exploreId)?.parent === parentId
         ? exploreId
         : "";
-    onChange({ base: parentId, exploreId: keepExplore, incomeTagId: "" });
+    onChange({
+      base: parentId,
+      exploreId: keepExplore,
+      incomeTagId: "",
+    });
     setSubDialogParent(parentId);
   };
 
-  /** 衣食住行：互斥；可保留探索/其他叠加子标签 */
+  /** 衣食住行：互斥；不影响 overlayExploreId */
   const selectBase = (id: string) => {
     if (isOverlayMainTag(id)) return;
     const nextBase = base === id ? "" : id;
     if (!nextBase) {
-      const keepOverlay =
-        exploreId && isOverlayMainTag(findExploreTag(exploreId)?.parent)
-          ? exploreId
-          : "";
-      onChange({ base: "", exploreId: keepOverlay, incomeTagId: "" });
+      onChange({ base: "", exploreId: "", incomeTagId: "" });
       return;
     }
-    const subParent = findExploreTag(exploreId)?.parent;
     const keepExplore =
-      exploreId && (subParent === nextBase || isOverlayMainTag(subParent))
+      exploreId && findExploreTag(exploreId)?.parent === nextBase
         ? exploreId
         : "";
     onChange({ base: nextBase, exploreId: keepExplore, incomeTagId: "" });
   };
 
-  /** 探索/其他：与衣食住行并存；已选中则再点取消叠加，否则打开子标签 */
+  /** 探索/其他：与衣食住行并存；已选中则再点取消叠加 */
   const selectOverlay = (id: string) => {
-    if (exploreParent === id) {
-      onChange({ exploreId: "" });
+    if (overlayParent === id) {
+      onChange({ overlayExploreId: "" });
       return;
     }
     openSubDialog(id);
   };
 
   const selectSubTag = (tag: ExploreTag) => {
-    const nextExploreId = exploreId === tag.id ? "" : tag.id;
     if (isOverlayMainTag(tag.parent)) {
+      const next = overlayExploreId === tag.id ? "" : tag.id;
       onChange({
-        exploreId: nextExploreId,
+        overlayExploreId: next,
         incomeTagId: "",
       });
       return;
     }
+    const nextExploreId = exploreId === tag.id ? "" : tag.id;
     onChange({
       base: tag.parent,
       exploreId: nextExploreId,
@@ -296,14 +301,19 @@ const CategoryPicker: FC<Props> = ({
     if (!pendingDelete) return;
     const id = pendingDelete.id;
     deleteExploreTag(id);
-    if (exploreId === id) {
-      onChange({ exploreId: "" });
-    }
+    if (exploreId === id) onChange({ exploreId: "" });
+    if (overlayExploreId === id) onChange({ overlayExploreId: "" });
     setPendingDelete(null);
   };
 
   const parentName = subDialogParent
     ? findMainTag(subDialogParent)?.name || subDialogParent
+    : "";
+
+  const currentSubId = subDialogParent
+    ? isOverlayMainTag(subDialogParent)
+      ? overlayExploreId
+      : exploreId
     : "";
 
   if (category === "+") {
@@ -330,7 +340,12 @@ const CategoryPicker: FC<Props> = ({
               }}
               onPointerDown={clearTextSelection}
               onClick={() =>
-                onChange({ incomeTagId: tag.id, base: "", exploreId: "" })
+                onChange({
+                  incomeTagId: tag.id,
+                  base: "",
+                  exploreId: "",
+                  overlayExploreId: "",
+                })
               }
             >
               <span className="pointer-events-none">{tag.text}</span>
@@ -365,7 +380,12 @@ const CategoryPicker: FC<Props> = ({
               disabled={!newName.trim()}
               onClick={() => {
                 const tag = createIncomeTag(newName.trim());
-                onChange({ incomeTagId: tag.id, base: "", exploreId: "" });
+                onChange({
+                  incomeTagId: tag.id,
+                  base: "",
+                  exploreId: "",
+                  overlayExploreId: "",
+                });
                 setNewName("");
                 setAddOpen(false);
               }}
@@ -378,6 +398,10 @@ const CategoryPicker: FC<Props> = ({
     );
   }
 
+  const selectedChips = [selectedBaseSub, selectedOverlaySub].filter(
+    Boolean,
+  ) as ExploreTag[];
+
   return (
     <div
       className="tag-no-select mb-1 mt-1 space-y-1.5 pb-1 pt-1 select-none"
@@ -387,7 +411,7 @@ const CategoryPicker: FC<Props> = ({
         {mainTags.map((item) => {
           const overlay = isOverlayMainTag(item.id);
           const selected = overlay
-            ? exploreParent === item.id || subDialogParent === item.id
+            ? overlayParent === item.id || subDialogParent === item.id
             : base === item.id;
           return (
             <MainTagButton
@@ -405,23 +429,36 @@ const CategoryPicker: FC<Props> = ({
       </div>
       <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] text-muted">
         <span>探索/其他可与衣食住行同选；长按选子标签</span>
-        {selectedSub ? (
-          <span className="inline-flex max-w-[55%] items-center gap-1 rounded-full border border-primary/30 bg-primary-soft px-2 py-0.5 text-primary-deep">
-            <button
-              type="button"
-              className="min-w-0 truncate"
-              onClick={() => openSubDialog(selectedSub.parent)}
-            >
-              {selectedSub.text}
-            </button>
-            <button
-              type="button"
-              aria-label="清除子标签"
-              className="shrink-0"
-              onClick={() => onChange({ exploreId: "" })}
-            >
-              <X className="h-3 w-3" />
-            </button>
+        {selectedChips.length > 0 ? (
+          <span className="inline-flex max-w-[60%] flex-wrap items-center justify-end gap-1">
+            {selectedChips.map((sub) => (
+              <span
+                key={sub.id}
+                className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary-deep"
+              >
+                <button
+                  type="button"
+                  className="min-w-0 truncate"
+                  onClick={() => openSubDialog(sub.parent)}
+                >
+                  {sub.text}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`清除${sub.text}`}
+                  className="shrink-0"
+                  onClick={() =>
+                    onChange(
+                      isOverlayMainTag(sub.parent)
+                        ? { overlayExploreId: "" }
+                        : { exploreId: "" },
+                    )
+                  }
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
           </span>
         ) : null}
       </div>
@@ -440,7 +477,7 @@ const CategoryPicker: FC<Props> = ({
               <SubTagChip
                 key={tag.id}
                 tag={tag}
-                selected={exploreId === tag.id}
+                selected={currentSubId === tag.id}
                 onSelect={() => {
                   selectSubTag(tag);
                   setSubDialogParent(null);

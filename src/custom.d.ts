@@ -36,6 +36,7 @@ type RecordItem = {
   category: Category;
   base: BaseCategory;
   exploreId: string;
+  overlayExploreId: string;
   incomeTagId: string;
   amount: number;
   note: string;

@@ -51,6 +51,7 @@ const emptyRecord: RecordItem = {
   category: "-",
   base: "衣",
   exploreId: "",
+  overlayExploreId: "",
   incomeTagId: "",
   amount: 0,
   note: "",
@@ -79,7 +80,7 @@ const KeepAccounts: FC<Props> = memo((props) => {
 
   const onSubmit = () => {
     if (record.category === "-") {
-      if (!record.base && !record.exploreId) {
+      if (!record.base && !record.exploreId && !record.overlayExploreId) {
         window.alert("请选择主标签（衣食住行可与探索/其他同选）");
         return;
       }
@@ -93,6 +94,8 @@ const KeepAccounts: FC<Props> = memo((props) => {
       ledgerId: record.ledgerId || currentLedgerId,
       base: record.category === "-" ? record.base : "",
       exploreId: record.category === "-" ? record.exploreId : "",
+      overlayExploreId:
+        record.category === "-" ? record.overlayExploreId || "" : "",
       incomeTagId: record.category === "+" ? record.incomeTagId : "",
       voucherIds: record.voucherIds || [],
     };
@@ -159,6 +162,7 @@ const KeepAccounts: FC<Props> = memo((props) => {
                   category: value,
                   base: "",
                   exploreId: "",
+                  overlayExploreId: "",
                   incomeTagId: incomeTags[0]?.id || "",
                 });
               } else {
@@ -166,6 +170,7 @@ const KeepAccounts: FC<Props> = memo((props) => {
                   category: value,
                   base: defaultBase,
                   exploreId: "",
+                  overlayExploreId: "",
                   incomeTagId: "",
                 });
               }
@@ -188,11 +193,14 @@ const KeepAccounts: FC<Props> = memo((props) => {
             category={record.category}
             base={record.base}
             exploreId={record.exploreId}
+            overlayExploreId={record.overlayExploreId || ""}
             incomeTagId={record.incomeTagId}
             onChange={(value) =>
               onChange({
                 base: (value.base as BaseCategory | undefined) ?? record.base,
                 exploreId: value.exploreId ?? record.exploreId,
+                overlayExploreId:
+                  value.overlayExploreId ?? record.overlayExploreId,
                 incomeTagId: value.incomeTagId ?? record.incomeTagId,
               })
             }

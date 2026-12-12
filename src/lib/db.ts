@@ -14,6 +14,7 @@ import {
   normalizeMainTags,
   normalizeRecord,
   normalizeVoucherIds,
+  splitOverlayExploreId,
 } from "./types";
 
 /** 为已有本地数据补齐默认收入标签（不覆盖用户自定义） */
@@ -284,7 +285,11 @@ async function persist(data: AppData): Promise<void> {
 /** 清理旧默认探索注入，补齐住/行默认子标签 */
 function migrateExploreTagsV2(data: AppData): AppData {
   const OLD_SEEDED = new Set(["种菜", "制皂", "手工", "活动", "自我投资"]);
-  const used = new Set(data.records.map((r) => r.exploreId).filter(Boolean));
+  const used = new Set(
+    data.records
+      .flatMap((r) => [r.exploreId, r.overlayExploreId])
+      .filter(Boolean),
+  );
   let tags = data.exploreTags
     .map((t) => normalizeExploreTag(t))
     .filter((t) => !(OLD_SEEDED.has(t.text) && !used.has(t.id)));
@@ -301,7 +306,10 @@ function migrateExploreTagsV2(data: AppData): AppData {
 
   const exploreTags = tags.map((tag) => normalizeExploreTag(tag));
   const records = data.records.map((record) => {
-    const normalized = normalizeRecord(record);
+    const normalized = splitOverlayExploreId(
+      normalizeRecord(record),
+      exploreTags,
+    );
     const sub = normalized.exploreId
       ? exploreTags.find((tag) => tag.id === normalized.exploreId)
       : undefined;
