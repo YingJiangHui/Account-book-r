@@ -316,6 +316,28 @@ const CategoryPicker: FC<Props> = ({
       : exploreId
     : "";
 
+  const selectedChips = [selectedBaseSub, selectedOverlaySub].filter(
+    Boolean,
+  ) as ExploreTag[];
+
+  /** 学会提示：创建过对应账单后不再显示 */
+  const { showOverlayHint, showLongPressHint } = useMemo(() => {
+    let learnedBaseSub = false;
+    let learnedOverlayCombo = false;
+    for (const record of allRecords) {
+      if (record.category !== "-") continue;
+      if (record.base && record.exploreId) learnedBaseSub = true;
+      if (record.base && record.overlayExploreId) learnedOverlayCombo = true;
+      if (learnedBaseSub && learnedOverlayCombo) break;
+    }
+    return {
+      showOverlayHint: !learnedOverlayCombo,
+      showLongPressHint: !learnedBaseSub,
+    };
+  }, [allRecords]);
+
+  const showHintRow = showOverlayHint || showLongPressHint;
+
   if (category === "+") {
     return (
       <div
@@ -398,10 +420,6 @@ const CategoryPicker: FC<Props> = ({
     );
   }
 
-  const selectedChips = [selectedBaseSub, selectedOverlaySub].filter(
-    Boolean,
-  ) as ExploreTag[];
-
   return (
     <div
       className="tag-no-select mb-1 mt-1 space-y-1.5 pb-1 pt-1 select-none"
@@ -427,41 +445,48 @@ const CategoryPicker: FC<Props> = ({
           );
         })}
       </div>
-      <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] text-muted">
-        <span>探索/其他可与衣食住行同选；长按选子标签</span>
-        {selectedChips.length > 0 ? (
-          <span className="inline-flex max-w-[60%] flex-wrap items-center justify-end gap-1">
-            {selectedChips.map((sub) => (
-              <span
-                key={sub.id}
-                className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/30 px-2 py-0.5 text-primary-deep"
+
+      {selectedChips.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5 px-0.5">
+          {selectedChips.map((sub) => (
+            <span
+              key={sub.id}
+              className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/20 bg-primary-soft px-2.5 py-0.5 text-[11px] text-primary-deep"
+            >
+              <button
+                type="button"
+                className="min-w-0 truncate bg-transparent p-0 text-inherit"
+                onClick={() => openSubDialog(sub.parent)}
               >
-                <button
-                  type="button"
-                  className="min-w-0 truncate"
-                  onClick={() => openSubDialog(sub.parent)}
-                >
-                  {sub.text}
-                </button>
-                <button
-                  type="button"
-                  aria-label={`清除${sub.text}`}
-                  className="shrink-0"
-                  onClick={() =>
-                    onChange(
-                      isOverlayMainTag(sub.parent)
-                        ? { overlayExploreId: "" }
-                        : { exploreId: "" },
-                    )
-                  }
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            ))}
-          </span>
-        ) : null}
-      </div>
+                {sub.text}
+              </button>
+              <button
+                type="button"
+                aria-label={`清除${sub.text}`}
+                className="shrink-0 bg-transparent p-0 text-inherit"
+                onClick={() =>
+                  onChange(
+                    isOverlayMainTag(sub.parent)
+                      ? { overlayExploreId: "" }
+                      : { exploreId: "" },
+                  )
+                }
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      {showHintRow ? (
+        <div className="px-0.5 text-[11px] text-muted">
+          {showOverlayHint ? <span>探索/其他可与衣食住行同选；</span> : null}
+          {showLongPressHint ? (
+            <span className="whitespace-nowrap">长按选子标签</span>
+          ) : null}
+        </div>
+      ) : null}
 
       <Dialog
         open={Boolean(subDialogParent)}
