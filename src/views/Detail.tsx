@@ -128,7 +128,7 @@ const Detail: FC = memo(() => {
             ) : (
               recordGroup.map((group) => (
                 <Records
-                  onRemove={(id: number) => {
+                  onRemove={(id: string) => {
                     deleteRecord(id);
                   }}
                   key={group.date}

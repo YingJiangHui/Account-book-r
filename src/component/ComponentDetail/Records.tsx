@@ -17,7 +17,7 @@ import { ImageIcon, Trash2, Wallet } from "components/icons";
 import MainTagIcon from "lib/mainTagIcon";
 
 type Props = {
-  onRemove: (id: number) => void;
+  onRemove: (id: string) => void;
   records: RecordItem[];
 };
 

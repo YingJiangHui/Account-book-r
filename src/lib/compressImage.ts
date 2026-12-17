@@ -1,3 +1,5 @@
+import { newUlid } from "./ulid";
+
 const MAX_EDGE = 1600;
 const JPEG_QUALITY = 0.72;
 
@@ -18,7 +20,7 @@ function loadImage(file: Blob): Promise<HTMLImageElement> {
 }
 
 export function createVoucherId(): string {
-  return `voucher-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return newUlid();
 }
 
 /** 压缩为 JPEG Blob，最长边不超过 1600 */

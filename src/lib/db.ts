@@ -231,7 +231,7 @@ function migrateFromLocalStorage(): AppData {
     if (r.category === "+") {
       const incomeTagId = tag ? ensureIncome(tag.text) : data.incomeTags[0].id;
       return normalizeRecord({
-        id: r.id,
+        id: String(r.id),
         category: "+",
         base: "",
         exploreId: "",
@@ -256,7 +256,7 @@ function migrateFromLocalStorage(): AppData {
     }
 
     return normalizeRecord({
-      id: r.id,
+      id: String(r.id),
       category: "-",
       base,
       exploreId,
@@ -556,7 +556,7 @@ export function validateImport(raw: unknown): AppData {
   }
   for (const r of data.records) {
     if (
-      typeof r.id !== "number" ||
+      (typeof r.id !== "string" && typeof r.id !== "number") ||
       (r.category !== "+" && r.category !== "-") ||
       typeof r.amount !== "number"
     ) {

@@ -1,22 +1,35 @@
-import React, {FC, memo, useContext, useEffect, useState} from 'react';
-import Layout from '../component/common/Layout';
-import {useHistory, useParams} from 'react-router-dom';
-import dayjs from 'dayjs';
-import KeepAccounts from 'component/KeepAccounts/KeepAccounts';
-import Tooltip from 'component/PopUp/Tooltip';
-import {Amount, Control, Info, TagIcon, View, Wrapper} from '../component/ComponentRecordItem/style';
-import AlertSelectBox from '../component/PopUp/alertSelectBox/AlertSelectBox';
-import Context from 'contexts/context';
-import {Button} from 'components/ui/button';
-import {Dialog, DialogContent, DialogHeader, DialogTitle} from 'components/ui/dialog';
-import {themePresets} from 'lib/themeTokens';
-import {cn} from 'lib/utils';
-import VoucherShelf from 'component/KeepAccounts/components/VoucherShelf';
+import React, { FC, memo, useContext, useEffect, useState } from "react";
+import Layout from "../component/common/Layout";
+import { useHistory, useParams } from "react-router-dom";
+import dayjs from "dayjs";
+import KeepAccounts from "component/KeepAccounts/KeepAccounts";
+import Tooltip from "component/PopUp/Tooltip";
+import {
+  Amount,
+  Control,
+  Info,
+  TagIcon,
+  View,
+  Wrapper,
+} from "../component/ComponentRecordItem/style";
+import AlertSelectBox from "../component/PopUp/alertSelectBox/AlertSelectBox";
+import Context from "contexts/context";
+import { Button } from "components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "components/ui/dialog";
+import { themePresets } from "lib/themeTokens";
+import { cn } from "lib/utils";
+import VoucherShelf from "component/KeepAccounts/components/VoucherShelf";
 
 const RecordsItem: FC = memo(() => {
-  const {findRecord, deleteRecord, updateRecord, recordLabel, ledgers} = useContext(Context);
-  const params = useParams<{id: string}>();
-  const id = parseInt(params.id, 10);
+  const { findRecord, deleteRecord, updateRecord, recordLabel, ledgers } =
+    useContext(Context);
+  const params = useParams<{ id: string }>();
+  const id = String(params.id || "");
   const recordItem = findRecord(id);
   const [record, setRecord] = useState<RecordItem | undefined>(recordItem);
   const [visibleAlert, setVisibleAlert] = useState(false);
@@ -24,11 +37,11 @@ const RecordsItem: FC = memo(() => {
   const [visibleAccounts, setVisibleAccounts] = useState(false);
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const history = useHistory();
-  const [tipText, setTipText] = useState('');
+  const [tipText, setTipText] = useState("");
 
   useEffect(() => {
     if (recordItem) {
-      setRecord({...recordItem});
+      setRecord({ ...recordItem });
     }
   }, [recordItem]);
 
@@ -53,13 +66,13 @@ const RecordsItem: FC = memo(() => {
               </span>
             </TagIcon>
             <Amount>
-              {record.category === '+' ? '+' : '-'}
+              {record.category === "+" ? "+" : "-"}
               {record.amount}
             </Amount>
             <Info>
               <li>
                 <span>记录时间</span>
-                {dayjs(record.createAt).format('YYYY年MM月DD日 HH:mm')}
+                {dayjs(record.createAt).format("YYYY年MM月DD日 HH:mm")}
               </li>
               <li>
                 <span>所属账本</span>
@@ -68,12 +81,12 @@ const RecordsItem: FC = memo(() => {
                   className="border-0 bg-transparent p-0 text-primary underline-offset-2 hover:underline"
                   onClick={() => setLedgerOpen(true)}
                 >
-                  {ledger?.name || '账簿'}
+                  {ledger?.name || "账簿"}
                 </button>
               </li>
               <li>
                 <span>备注</span>
-                {record.note || '无'}
+                {record.note || "无"}
               </li>
               {record.voucherIds && record.voucherIds.length > 0 ? (
                 <li className="!block">
@@ -97,13 +110,17 @@ const RecordsItem: FC = memo(() => {
           </Control>
         </Wrapper>
       </Layout>
-      <Tooltip onChange={(value: boolean) => setVisibleTip(value)} value={tipText} inProp={visibleTip} />
+      <Tooltip
+        onChange={(value: boolean) => setVisibleTip(value)}
+        value={tipText}
+        inProp={visibleTip}
+      />
 
       <AlertSelectBox
         value="删除后无法恢复，是否删除"
         show={visibleAlert}
         ensure={() => {
-          setTipText('删一笔');
+          setTipText("删一笔");
           setVisibleTip(true);
           deleteRecord(id);
           setVisibleAlert(false);
@@ -121,7 +138,7 @@ const RecordsItem: FC = memo(() => {
         defaultRecord={record}
         ensure={(next, nextId) => {
           if (nextId) updateRecord(nextId, next);
-          setTipText('改一笔');
+          setTipText("改一笔");
           setVisibleTip(true);
         }}
         isVisible={(value: boolean) => {
@@ -143,24 +160,30 @@ const RecordsItem: FC = memo(() => {
                   key={item.id}
                   type="button"
                   className={cn(
-                    'flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left',
-                    item.id === record.ledgerId ? 'border-primary bg-primary-soft' : 'border-border'
+                    "flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left",
+                    item.id === record.ledgerId
+                      ? "border-primary bg-primary-soft"
+                      : "border-border",
                   )}
                   onClick={() => {
-                    updateRecord(id, {ledgerId: item.id});
-                    setRecord({...record, ledgerId: item.id});
+                    updateRecord(id, { ledgerId: item.id });
+                    setRecord({ ...record, ledgerId: item.id });
                     setLedgerOpen(false);
                   }}
                 >
                   <span
                     className="h-3 w-3 rounded-full"
-                    style={{background: themePresets[item.themeKey].primary}}
+                    style={{ background: themePresets[item.themeKey].primary }}
                   />
                   {item.name}
                 </button>
               ))}
           </div>
-          <Button className="mt-3 w-full" variant="secondary" onClick={() => setLedgerOpen(false)}>
+          <Button
+            className="mt-3 w-full"
+            variant="secondary"
+            onClick={() => setLedgerOpen(false)}
+          >
             关闭
           </Button>
         </DialogContent>

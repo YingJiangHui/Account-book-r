@@ -29,6 +29,7 @@ import {
 } from "lib/types";
 import { applyThemeKey } from "lib/themeTokens";
 import { moneyAdd, moneyRound, moneySum } from "lib/money";
+import { newUlid } from "lib/ulid";
 import useUpdate from "./useUpdate";
 
 type CategoryRecords = { "+": RecordItem[]; "-": RecordItem[] };
@@ -59,9 +60,9 @@ export type AppStore = {
     record: Omit<RecordItem, "id" | "ledgerId"> &
       Partial<Pick<RecordItem, "ledgerId">>,
   ) => void;
-  deleteRecord: (id: number) => void;
-  updateRecord: (id: number, record: Partial<RecordItem>) => void;
-  findRecord: (id: number) => RecordItem | undefined;
+  deleteRecord: (id: string) => void;
+  updateRecord: (id: string, record: Partial<RecordItem>) => void;
+  findRecord: (id: string) => RecordItem | undefined;
   getAmount: (rs: RecordItem[]) => number;
   filterDateRecord: (
     rs: RecordItem[],
@@ -170,7 +171,7 @@ const useAppStore = (): AppStore => {
   };
 
   const createRecord: AppStore["createRecord"] = (record) => {
-    const id = nextId("recordMaxId");
+    const id = newUlid();
     const createAt =
       record.createAt || dayjs(new Date()).format("YYYY-MM-DDTHH:mm:ss");
     const next = splitOverlayExploreId(
@@ -192,7 +193,7 @@ const useAppStore = (): AppStore => {
     setRecords((rs) => sortRecord([...rs, next]));
   };
 
-  const deleteRecord = (id: number) => {
+  const deleteRecord = (id: string) => {
     setRecords((rs) => {
       const target = rs.find((r) => r.id === id);
       if (target?.voucherIds?.length) {
@@ -202,7 +203,7 @@ const useAppStore = (): AppStore => {
     });
   };
 
-  const updateRecord = (id: number, patch: Partial<RecordItem>) => {
+  const updateRecord = (id: string, patch: Partial<RecordItem>) => {
     setRecords((rs) =>
       sortRecord(
         rs.map((r) => {
@@ -228,7 +229,7 @@ const useAppStore = (): AppStore => {
     );
   };
 
-  const findRecord = (id: number) => records.find((r) => r.id === id);
+  const findRecord = (id: string) => records.find((r) => r.id === id);
 
   const getAmount = (rs: RecordItem[]) =>
     moneyRound(moneySum(rs.map((r) => r.amount)));

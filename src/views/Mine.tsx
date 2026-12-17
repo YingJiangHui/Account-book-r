@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useHistory } from "react-router-dom";
 import Layout from "component/common/Layout";
 import DelayedReady from "component/common/DelayedReady";
@@ -33,6 +33,7 @@ import {
   RotateCcw,
   Trash2,
   Upload,
+  UserRound,
 } from "components/icons";
 import MainTagIcon from "lib/mainTagIcon";
 import ThemeColorPicker from "component/ThemeColorPicker";
@@ -44,6 +45,19 @@ import {
   parseBackupFile,
 } from "lib/backupZip";
 import { ExploreTag } from "lib/types";
+import {
+  applyPullToAppData,
+  beginLogtoLogin,
+  buildSyncPushFromAppData,
+  fetchMe,
+  isLoggedIn,
+  isLogtoConfigured,
+  logoutLocal,
+  syncPull,
+  syncPush,
+} from "lib/sync";
+import { getData } from "lib/db";
+import { newUlid } from "lib/ulid";
 
 const Mine = () => {
   const history = useHistory();
@@ -64,9 +78,14 @@ const Mine = () => {
     deleteMainTag,
     createExploreTag,
     deleteExploreTag,
+    importData,
   } = useContext(Context);
 
   const fileRef = useRef<HTMLInputElement>(null);
+  const [loggedIn, setLoggedIn] = useState(() => isLoggedIn());
+  const [syncHint, setSyncHint] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [meEmail, setMeEmail] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editTheme, setEditTheme] = useState<ThemeKey>("gold");
@@ -128,6 +147,65 @@ const Mine = () => {
     return getAmount(categoryRecords(rs)["-"]);
   };
 
+  useEffect(() => {
+    if (!loggedIn) {
+      setMeEmail(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const me = (await fetchMe()) as { email?: string | null };
+        if (!cancelled) setMeEmail(me?.email || null);
+      } catch {
+        if (!cancelled) setMeEmail(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loggedIn]);
+
+  const onLogin = async () => {
+    setLoginBusy(true);
+    setSyncHint("");
+    try {
+      await beginLogtoLogin();
+    } catch (error) {
+      setSyncHint(error instanceof Error ? error.message : "无法跳转登录");
+      setLoginBusy(false);
+      throw error;
+    }
+  };
+
+  const onLogout = () => {
+    logoutLocal();
+    setLoggedIn(false);
+    setMeEmail(null);
+    setSyncHint("已退出云同步，本地账本仍可用");
+  };
+
+  /** 登录后把本机 AppData 推到服务端，再拉取并合并到本地。未登录不访问 API。 */
+  const onSyncNow = async () => {
+    if (!isLoggedIn()) {
+      setSyncHint("请先登录后再同步");
+      return;
+    }
+    setSyncHint("同步中…");
+    try {
+      const data = getData();
+      await syncPush(buildSyncPushFromAppData(data), newUlid());
+      const pulled = await syncPull();
+      if (pulled) {
+        const merged = applyPullToAppData(getData(), pulled);
+        await importData(merged);
+      }
+      setSyncHint("同步完成");
+    } catch (error) {
+      setSyncHint(error instanceof Error ? error.message : "同步失败");
+    }
+  };
+
   const onExport = async () => {
     setExporting(true);
     try {
@@ -160,6 +238,50 @@ const Mine = () => {
     <Layout>
       <DelayedReady skeleton={<MinePageSkeleton />}>
         <div className="space-y-5 p-4">
+          <section className="rounded-2xl border border-border bg-card p-4">
+            <h2 className="mb-1 text-base font-semibold">云同步</h2>
+            <p className="mb-3 text-xs text-muted">
+              未登录时仅使用本机
+              IndexedDB；登录后可与个人云端同步（本版不含共享账本）。
+            </p>
+            {loggedIn ? (
+              <div className="space-y-2">
+                <p className="text-sm text-muted">
+                  已登录{meEmail ? ` · ${meEmail}` : ""}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="secondary" onClick={() => void onSyncNow()}>
+                    立即同步
+                  </Button>
+                  <Button variant="secondary" onClick={onLogout}>
+                    退出登录
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button
+                disabled={loginBusy || !isLogtoConfigured()}
+                onClick={() => void onLogin()}
+              >
+                <UserRound className="h-4 w-4" />
+                {loginBusy
+                  ? "跳转中…"
+                  : isLogtoConfigured()
+                    ? "登录 Logto"
+                    : "未配置 Logto"}
+              </Button>
+            )}
+            {syncHint ? (
+              <p className="mt-2 text-sm text-muted">{syncHint}</p>
+            ) : null}
+            {!isLogtoConfigured() ? (
+              <p className="mt-2 text-xs text-muted">
+                在 `.env` 配置 `REACT_APP_LOGTO_ENDPOINT` 与
+                `REACT_APP_LOGTO_APP_ID` 后可用。
+              </p>
+            ) : null}
+          </section>
+
           <section className="rounded-2xl border border-border bg-card p-4">
             <h2 className="mb-3 text-base font-semibold">数据</h2>
             <div className="grid grid-cols-2 gap-2">

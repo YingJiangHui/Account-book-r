@@ -41,15 +41,15 @@ const NoteVoucherRow = styled.div`
 `;
 
 type Props = {
-  id?: number;
+  id?: string;
   defaultRecord?: RecordItem;
   isVisible: (value: boolean) => void;
-  ensure: (record: RecordItem, id?: number) => void;
+  ensure: (record: RecordItem, id?: string) => void;
   show: boolean;
 };
 
 const emptyRecord: RecordItem = {
-  id: 0,
+  id: "",
   category: "-",
   base: "衣",
   exploreId: "",

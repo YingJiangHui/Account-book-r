@@ -32,7 +32,8 @@ export type Ledger = {
 };
 
 export type RecordItem = {
-  id: number;
+  /** Client ULID string (legacy numeric ids coerced via String on load) */
+  id: string;
   category: Category;
   /** 支出主标签 id（衣食住行），收入为空 */
   base: BaseCategory;
@@ -68,7 +69,7 @@ export function normalizeRecord(
     Pick<RecordItem, "id" | "category" | "amount" | "createAt" | "ledgerId">,
 ): RecordItem {
   return {
-    id: raw.id,
+    id: String(raw.id),
     category: raw.category,
     base: raw.base || "",
     exploreId: raw.exploreId || "",

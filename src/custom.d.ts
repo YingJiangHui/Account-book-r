@@ -32,7 +32,7 @@ type Ledger = {
 };
 
 type RecordItem = {
-  id: number;
+  id: string;
   category: Category;
   base: BaseCategory;
   exploreId: string;

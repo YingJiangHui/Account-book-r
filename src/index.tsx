@@ -3,9 +3,21 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { initDb } from "lib/db";
 import { applyThemeKey } from "lib/themeTokens";
+import { completeLogtoLoginFromUrl, hasPendingOAuthCallback } from "lib/sync";
 import "./styles/globals.css";
 
 async function bootstrap() {
+  if (hasPendingOAuthCallback()) {
+    try {
+      await completeLogtoLoginFromUrl();
+      window.location.hash = "#/mine";
+    } catch (error) {
+      // keep going offline; surface later on Mine
+      console.error(error);
+      window.location.hash = "#/mine";
+    }
+  }
+
   const data = await initDb();
   const ledger =
     data.ledgers.find((l) => l.id === data.meta.currentLedgerId) ||
