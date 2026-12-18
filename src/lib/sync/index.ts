@@ -5,7 +5,10 @@ export {
   getAccessToken,
   hasPendingOAuthCallback,
   isLoggedIn,
+  logout,
   logoutLocal,
+  logtoPasskeyAddUrl,
+  logtoPasskeyManageUrl,
   readOAuthParams,
   saveTokens,
 } from "./auth";

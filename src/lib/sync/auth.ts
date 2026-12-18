@@ -3,6 +3,7 @@ import { getLogtoConfig, isLogtoConfigured } from "./config";
 const TOKEN_KEY = "ab.sync.accessToken";
 const REFRESH_KEY = "ab.sync.refreshToken";
 const EXPIRES_KEY = "ab.sync.expiresAt";
+const ID_TOKEN_KEY = "ab.sync.idToken";
 const PKCE_VERIFIER_KEY = "ab.sync.pkceVerifier";
 const STATE_KEY = "ab.sync.oauthState";
 
@@ -10,6 +11,7 @@ export type StoredTokens = {
   accessToken: string;
   refreshToken?: string;
   expiresAt?: number;
+  idToken?: string;
 };
 
 function randomString(bytes = 32): string {
@@ -53,12 +55,16 @@ export function saveTokens(tokens: StoredTokens): void {
   if (tokens.expiresAt) {
     window.localStorage.setItem(EXPIRES_KEY, String(tokens.expiresAt));
   }
+  if (tokens.idToken) {
+    window.localStorage.setItem(ID_TOKEN_KEY, tokens.idToken);
+  }
 }
 
 export function clearTokens(): void {
   window.localStorage.removeItem(TOKEN_KEY);
   window.localStorage.removeItem(REFRESH_KEY);
   window.localStorage.removeItem(EXPIRES_KEY);
+  window.localStorage.removeItem(ID_TOKEN_KEY);
   window.localStorage.removeItem(PKCE_VERIFIER_KEY);
   window.localStorage.removeItem(STATE_KEY);
 }
@@ -162,6 +168,7 @@ export async function completeLogtoLoginFromUrl(
   const json = (await res.json()) as {
     access_token: string;
     refresh_token?: string;
+    id_token?: string;
     expires_in?: number;
   };
   if (!json.access_token || json.access_token.split(".").length < 3) {
@@ -172,6 +179,7 @@ export async function completeLogtoLoginFromUrl(
   const tokens: StoredTokens = {
     accessToken: json.access_token,
     refreshToken: json.refresh_token,
+    idToken: json.id_token,
     expiresAt: json.expires_in
       ? Date.now() + json.expires_in * 1000
       : undefined,
@@ -190,4 +198,41 @@ export async function completeLogtoLoginFromUrl(
 
 export function logoutLocal(): void {
   clearTokens();
+}
+
+/** 联邦退出：清本地后跳转 Logto end_session */
+export function logout(): void {
+  const idToken = window.localStorage.getItem(ID_TOKEN_KEY);
+  clearTokens();
+  if (!isLogtoConfigured()) {
+    return;
+  }
+  const cfg = getLogtoConfig();
+  const postLogout =
+    process.env.REACT_APP_LOGTO_POST_LOGOUT_URI ||
+    `${window.location.origin}/`;
+  const params = new URLSearchParams({
+    client_id: cfg.appId,
+    post_logout_redirect_uri: postLogout,
+  });
+  if (idToken) {
+    params.set("id_token_hint", idToken);
+  }
+  window.location.assign(
+    `${cfg.endpoint}/oidc/session/end?${params.toString()}`,
+  );
+}
+
+export function logtoPasskeyAddUrl(): string {
+  const cfg = getLogtoConfig();
+  const url = new URL(`${cfg.endpoint}/account/passkey/add`);
+  url.searchParams.set("redirect", `${window.location.origin}/`);
+  return url.toString();
+}
+
+export function logtoPasskeyManageUrl(): string {
+  const cfg = getLogtoConfig();
+  const url = new URL(`${cfg.endpoint}/account/passkey/manage`);
+  url.searchParams.set("redirect", `${window.location.origin}/`);
+  return url.toString();
 }

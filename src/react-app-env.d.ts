@@ -10,6 +10,7 @@ declare namespace NodeJS {
     readonly REACT_APP_LOGTO_APP_ID?: string;
     readonly REACT_APP_LOGTO_REDIRECT_URI?: string;
     readonly REACT_APP_LOGTO_API_RESOURCE?: string;
+    readonly REACT_APP_LOGTO_POST_LOGOUT_URI?: string;
     readonly REACT_APP_API_BASE_URL?: string;
   }
 }

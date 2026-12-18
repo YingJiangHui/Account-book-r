@@ -52,7 +52,9 @@ import {
   fetchMe,
   isLoggedIn,
   isLogtoConfigured,
-  logoutLocal,
+  logout,
+  logtoPasskeyAddUrl,
+  logtoPasskeyManageUrl,
   syncPull,
   syncPush,
 } from "lib/sync";
@@ -179,10 +181,10 @@ const Mine = () => {
   };
 
   const onLogout = () => {
-    logoutLocal();
     setLoggedIn(false);
     setMeEmail(null);
     setSyncHint("已退出云同步，本地账本仍可用");
+    logout();
   };
 
   /** 登录后把本机 AppData 推到服务端，再拉取并合并到本地。未登录不访问 API。 */
@@ -255,6 +257,24 @@ const Mine = () => {
                   </Button>
                   <Button variant="secondary" onClick={onLogout}>
                     退出登录
+                  </Button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      window.location.assign(logtoPasskeyAddUrl());
+                    }}
+                  >
+                    添加通行密钥
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      window.location.assign(logtoPasskeyManageUrl());
+                    }}
+                  >
+                    管理通行密钥
                   </Button>
                 </div>
               </div>

@@ -62,6 +62,8 @@ Clients send `Authorization: Bearer <Logto access token>`.
 - Audience: `LOGTO_AUDIENCE` (default `https://api.money.local`)
 - On first request, user is created/resolved by `logto_sub` or `email`.
 
+Full auth notes (login, logout, Passkey entry, vs wisdom D1): [docs/auth/AUTH.md](../docs/auth/AUTH.md).
+
 ## Endpoints
 
 | Method | Path | Notes |
