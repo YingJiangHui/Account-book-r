@@ -10,6 +10,20 @@ export {
   saveTokens,
 } from "./auth";
 export { getLogtoConfig, isLogtoConfigured } from "./config";
-export { fetchMe, requestVoucherUpload, syncPull, syncPush } from "./api";
+export {
+  batchCreateRecords,
+  extractBookkeeping,
+  fetchMe,
+  requestVoucherUpload,
+  syncPull,
+  syncPush,
+} from "./api";
+export type {
+  BatchRecordPayload,
+  BatchRecordResult,
+  BatchRecordsResponse,
+  LlmExtractItem,
+  LlmExtractResponse,
+} from "./api";
 export { buildSyncPushFromAppData } from "./buildPayload";
 export { applyPullToAppData } from "./applyPull";

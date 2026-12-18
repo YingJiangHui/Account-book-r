@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
 import {
-  collectVoucherIds,
-  deleteVouchers,
+  collectAllReferencedVoucherIds,
   getData,
   nextId,
   pruneOrphanVouchers,
   replaceAllData,
   saveData,
   snapshotExport,
+  unlinkVouchersIfUnreferenced,
   validateImport,
 } from "lib/db";
 import {
@@ -58,8 +58,8 @@ export type AppStore = {
   setCurrentLedgerId: (id: string) => void;
   createRecord: (
     record: Omit<RecordItem, "id" | "ledgerId"> &
-      Partial<Pick<RecordItem, "ledgerId">>,
-  ) => void;
+      Partial<Pick<RecordItem, "id" | "ledgerId">>,
+  ) => string;
   deleteRecord: (id: string) => void;
   updateRecord: (id: string, record: Partial<RecordItem>) => void;
   findRecord: (id: string) => RecordItem | undefined;
@@ -171,7 +171,7 @@ const useAppStore = (): AppStore => {
   };
 
   const createRecord: AppStore["createRecord"] = (record) => {
-    const id = newUlid();
+    const id = record.id ? String(record.id) : newUlid();
     const createAt =
       record.createAt || dayjs(new Date()).format("YYYY-MM-DDTHH:mm:ss");
     const next = splitOverlayExploreId(
@@ -191,15 +191,23 @@ const useAppStore = (): AppStore => {
       exploreTags,
     );
     setRecords((rs) => sortRecord([...rs, next]));
+    return id;
   };
 
   const deleteRecord = (id: string) => {
     setRecords((rs) => {
       const target = rs.find((r) => r.id === id);
+      const next = rs.filter((r) => r.id !== id);
       if (target?.voucherIds?.length) {
-        void deleteVouchers(target.voucherIds);
+        const recordVoucherMap: Record<string, string[]> = {};
+        next.forEach((r) => {
+          recordVoucherMap[r.id] = r.voucherIds || [];
+        });
+        void unlinkVouchersIfUnreferenced(target.voucherIds, {
+          recordVoucherMap,
+        });
       }
-      return rs.filter((r) => r.id !== id);
+      return next;
     });
   };
 
@@ -221,7 +229,14 @@ const useAppStore = (): AppStore => {
             const removed = (r.voucherIds || []).filter(
               (vid) => !keep.has(vid),
             );
-            if (removed.length) void deleteVouchers(removed);
+            if (removed.length) {
+              const recordVoucherMap: Record<string, string[]> = {};
+              rs.forEach((row) => {
+                recordVoucherMap[row.id] =
+                  row.id === id ? next.voucherIds : row.voucherIds || [];
+              });
+              void unlinkVouchersIfUnreferenced(removed, { recordVoucherMap });
+            }
           }
           return next;
         }),
@@ -427,8 +442,15 @@ const useAppStore = (): AppStore => {
       const removedIds = rs
         .filter((r) => r.ledgerId === id)
         .flatMap((r) => r.voucherIds || []);
-      if (removedIds.length) void deleteVouchers(removedIds);
-      return rs.filter((r) => r.ledgerId !== id);
+      const next = rs.filter((r) => r.ledgerId !== id);
+      if (removedIds.length) {
+        const recordVoucherMap: Record<string, string[]> = {};
+        next.forEach((r) => {
+          recordVoucherMap[r.id] = r.voucherIds || [];
+        });
+        void unlinkVouchersIfUnreferenced(removedIds, { recordVoucherMap });
+      }
+      return next;
     });
     if (currentLedgerId === id) setCurrentLedgerIdState(MAIN_LEDGER_ID);
   };
@@ -438,7 +460,7 @@ const useAppStore = (): AppStore => {
   const importData = async (raw: unknown) => {
     const next = validateImport(raw);
     await replaceAllData(next);
-    await pruneOrphanVouchers(collectVoucherIds(next));
+    await pruneOrphanVouchers(await collectAllReferencedVoucherIds());
     const tags = next.exploreTags.map((t) => normalizeExploreTag(t));
     setExploreTags(tags);
     setRecords(

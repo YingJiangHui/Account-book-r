@@ -4,7 +4,7 @@ import Lightbox from "yet-another-react-lightbox";
 import "yet-another-react-lightbox/dist/styles.css";
 import { Plus, X } from "components/icons";
 import { compressImage, createVoucherId } from "lib/compressImage";
-import { deleteVoucher, getVoucher, putVoucher } from "lib/db";
+import { getVoucher, putVoucher, unlinkVouchersIfUnreferenced } from "lib/db";
 import { MAX_VOUCHERS_PER_RECORD } from "lib/types";
 import { cn } from "lib/utils";
 
@@ -165,9 +165,9 @@ const VoucherShelf: FC<Props> = ({
 
   const onRemove = async (id: string) => {
     if (readOnly) return;
-    await deleteVoucher(id);
     const next = value.filter((item) => item !== id);
     onChange(next);
+    await unlinkVouchersIfUnreferenced([id], { extraKeepIds: next });
     setActiveIndex((idx) => {
       if (!next.length) {
         setOpen(false);

@@ -1,7 +1,7 @@
 import React, { FC, useEffect, useRef, useState } from "react";
 import { ImageIcon, Plus, X } from "components/icons";
 import { compressImage, createVoucherId } from "lib/compressImage";
-import { deleteVoucher, getVoucher, putVoucher } from "lib/db";
+import { getVoucher, putVoucher, unlinkVouchersIfUnreferenced } from "lib/db";
 import { MAX_VOUCHERS_PER_RECORD } from "lib/types";
 import { cn } from "lib/utils";
 
@@ -12,6 +12,11 @@ type Props = {
   className?: string;
   /** 紧凑行内模式，用于记账弹层 */
   compact?: boolean;
+  /**
+   * 是否在移除时按引用计数解绑 Blob。
+   * 草稿 Workbench 等需自行在整表 onChange 后解绑时设为 false。
+   */
+  unlinkOnRemove?: boolean;
 };
 
 const VoucherPicker: FC<Props> = ({
@@ -20,6 +25,7 @@ const VoucherPicker: FC<Props> = ({
   readOnly = false,
   className,
   compact = false,
+  unlinkOnRemove = true,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [previews, setPreviews] = useState<Record<string, string>>({});
@@ -78,8 +84,12 @@ const VoucherPicker: FC<Props> = ({
 
   const onRemove = async (id: string) => {
     if (readOnly) return;
-    await deleteVoucher(id);
-    onChange(value.filter((item) => item !== id));
+    const next = value.filter((item) => item !== id);
+    onChange(next);
+    if (unlinkOnRemove) {
+      // 解绑：仅当 records/草稿均无引用时再删 Blob（共用凭证安全）
+      await unlinkVouchersIfUnreferenced([id], { extraKeepIds: next });
+    }
   };
 
   const thumbClass = compact ? "h-9 w-9" : "h-16 w-16";

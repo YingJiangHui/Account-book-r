@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.routers import me, sync, vouchers, webhooks
+from app.routers import llm, me, records, sync, vouchers, webhooks
 
 settings = get_settings()
 
@@ -27,6 +27,8 @@ app.include_router(me.router)
 app.include_router(sync.router)
 app.include_router(vouchers.router)
 app.include_router(webhooks.router)
+app.include_router(llm.router)
+app.include_router(records.router)
 
 
 @app.get("/health")
