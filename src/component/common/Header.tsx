@@ -28,7 +28,8 @@ const Header: FC<Props> = ({ showBackBtn }) => {
   const isDetailRoot = location.pathname === "/detail";
   const isStats = location.pathname === "/statistics";
   const isMine = location.pathname === "/mine";
-  const showSwitcher = isDetailRoot || isStats || isMine;
+  const isAi = location.pathname === "/ai";
+  const showSwitcher = isDetailRoot || isStats || isMine || isAi;
 
   return (
     <HeaderStyle>

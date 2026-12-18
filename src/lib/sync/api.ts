@@ -110,3 +110,75 @@ export async function requestVoucherUpload(opts?: {
   }
   return res.json();
 }
+
+export type LlmExtractMode = "image" | "text";
+
+export type LlmExtractItem = {
+  amount: string;
+  createAt?: string;
+  note?: string;
+  category?: "-" | "+";
+  base?: string;
+  exploreId?: string;
+  overlayExploreId?: string;
+  incomeTagId?: string;
+  suggestedMainTag?: string;
+  confidence?: number | null;
+};
+
+export type LlmExtractResponse = {
+  items: LlmExtractItem[];
+  rawSummary?: string;
+};
+
+/** POST /api/llm/extract — 截图/口语拆条（需登录） */
+export async function extractBookkeeping(body: {
+  mode: LlmExtractMode;
+  text?: string;
+  imageBase64?: string;
+  imageMime?: string;
+  now?: string;
+}): Promise<LlmExtractResponse> {
+  const res = await apiFetch("/api/llm/extract", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+  return (await res.json()) as LlmExtractResponse;
+}
+
+export type BatchRecordPayload = {
+  clientKey: string;
+  id: string;
+  category: "-" | "+";
+  base?: string;
+  exploreId?: string;
+  overlayExploreId?: string;
+  incomeTagId?: string;
+  amount: string;
+  note?: string;
+  createAt: string;
+  ledgerId: string;
+  voucherIds?: string[];
+};
+
+export type BatchRecordResult = {
+  clientKey: string;
+  ok: boolean;
+  id?: string | null;
+  error?: string | null;
+};
+
+export type BatchRecordsResponse = {
+  results: BatchRecordResult[];
+};
+
+/** POST /api/records/batch — 按条建账，返回逐条成败（需登录） */
+export async function batchCreateRecords(
+  records: BatchRecordPayload[],
+): Promise<BatchRecordsResponse> {
+  const res = await apiFetch("/api/records/batch", {
+    method: "POST",
+    body: JSON.stringify({ records }),
+  });
+  return (await res.json()) as BatchRecordsResponse;
+}

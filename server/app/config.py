@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     minio_bucket: str = "vouchers"
     minio_region: str = "us-east-1"
 
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = "https://api.deepseek.com"
+    deepseek_model: str = "deepseek-flash"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

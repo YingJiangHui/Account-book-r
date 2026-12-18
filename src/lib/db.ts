@@ -83,7 +83,7 @@ function openDb(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
-function idbGet<T>(key: string): Promise<T | undefined> {
+export function idbGet<T>(key: string): Promise<T | undefined> {
   return openDb().then(
     (db) =>
       new Promise((resolve, reject) => {
@@ -96,13 +96,26 @@ function idbGet<T>(key: string): Promise<T | undefined> {
   );
 }
 
-function idbSet(key: string, value: unknown): Promise<void> {
+export function idbSet(key: string, value: unknown): Promise<void> {
   return openDb().then(
     (db) =>
       new Promise((resolve, reject) => {
         const tx = db.transaction(STORE, "readwrite");
         const store = tx.objectStore(STORE);
         const req = store.put(value, key);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      }),
+  );
+}
+
+export function idbDelete(key: string): Promise<void> {
+  return openDb().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, "readwrite");
+        const store = tx.objectStore(STORE);
+        const req = store.delete(key);
         req.onsuccess = () => resolve();
         req.onerror = () => reject(req.error);
       }),
@@ -456,6 +469,60 @@ export function collectVoucherIds(data: AppData): string[] {
   return Array.from(new Set(ids));
 }
 
+/**
+ * 解绑凭证：仅当 records + 草稿 + 额外保留集中均无引用时才物理删除 Blob。
+ * overrides 用于调用方状态尚未写回 getData/草稿时的即时引用快照。
+ */
+export async function unlinkVouchersIfUnreferenced(
+  candidateIds: string[],
+  overrides?: {
+    recordVoucherMap?: Record<string, string[]>;
+    draftItems?: Array<{ voucherIds?: string[] }> | null;
+    extraKeepIds?: string[];
+  },
+): Promise<void> {
+  const unique = Array.from(
+    new Set(candidateIds.filter((id) => typeof id === "string" && id)),
+  );
+  if (!unique.length) return;
+
+  const data = getData();
+  const { getLlmDraft, collectDraftVoucherIds } = await import("./llmDraft");
+  const draftItems =
+    overrides && "draftItems" in overrides
+      ? overrides.draftItems
+      : (await getLlmDraft())?.items || [];
+
+  const refs = new Set<string>();
+  data.records.forEach((record) => {
+    const ids =
+      overrides?.recordVoucherMap && record.id in overrides.recordVoucherMap
+        ? overrides.recordVoucherMap[record.id]
+        : record.voucherIds || [];
+    normalizeVoucherIds(ids).forEach((id) => refs.add(id));
+  });
+  collectDraftVoucherIds(draftItems || []).forEach((id) => refs.add(id));
+  (overrides?.extraKeepIds || []).forEach((id) => {
+    if (id) refs.add(id);
+  });
+
+  const orphans = unique.filter((id) => !refs.has(id));
+  if (orphans.length) await deleteVouchers(orphans);
+}
+
+/** 当前仍被账目或 LLM 草稿引用的凭证 id */
+export async function collectAllReferencedVoucherIds(): Promise<string[]> {
+  const data = getData();
+  const { getLlmDraft, collectDraftVoucherIds } = await import("./llmDraft");
+  const draft = await getLlmDraft();
+  return Array.from(
+    new Set([
+      ...collectVoucherIds(data),
+      ...collectDraftVoucherIds(draft?.items),
+    ]),
+  );
+}
+
 export async function initDb(): Promise<AppData> {
   const existing = await idbGet<AppData>("appData");
   if (existing && existing.version === 2 && Array.isArray(existing.records)) {
@@ -473,7 +540,7 @@ export async function initDb(): Promise<AppData> {
       ),
     );
     await persist(memory);
-    await pruneOrphanVouchers(collectVoucherIds(memory));
+    await pruneOrphanVouchers(await collectAllReferencedVoucherIds());
     return memory;
   }
 
@@ -482,6 +549,7 @@ export async function initDb(): Promise<AppData> {
   );
   memory = migrated;
   await persist(migrated);
+  await pruneOrphanVouchers(await collectAllReferencedVoucherIds());
   return memory;
 }
 
