@@ -44,14 +44,32 @@ const AgentChatShell: FC<AgentChatShellProps> = ({
   emptyHint = "发截图或口语，自动拆成多条账目",
 }) => {
   const [text, setText] = useState("");
+  const [listPad, setListPad] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const el = listRef.current;
     if (!el) return;
-    el.scrollTop = el.scrollHeight;
-  }, [messages, sending]);
+    const syncPad = () => setListPad(el.clientHeight);
+    syncPad();
+    window.addEventListener("resize", syncPad);
+    return () => window.removeEventListener("resize", syncPad);
+  }, []);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || !messages.length) return;
+    const lastUser = [...messages].reverse().find((msg) => msg.role === "user");
+    const targetId = (lastUser || messages[messages.length - 1]).id;
+    const node = el.querySelector(
+      `[data-message-id="${targetId}"]`,
+    ) as HTMLElement | null;
+    if (!node) return;
+    const listRect = el.getBoundingClientRect();
+    const nodeRect = node.getBoundingClientRect();
+    el.scrollTop += nodeRect.top - listRect.top;
+  }, [messages, sending, listPad]);
 
   const submitText = async () => {
     const value = text.trim();
@@ -61,14 +79,21 @@ const AgentChatShell: FC<AgentChatShellProps> = ({
   };
 
   return (
-    <div className={cn("flex h-full min-h-0 flex-col bg-background", className)}>
-      <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-auto px-3 py-4">
+    <div
+      className={cn("flex h-full min-h-0 flex-col bg-background", className)}
+    >
+      <div
+        ref={listRef}
+        className="min-h-0 flex-1 space-y-3 overflow-auto px-3 py-4"
+      >
         {!messages.length ? (
           <div className="mx-auto mt-10 max-w-sm text-center">
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-soft text-[var(--theme-color,#9a7b1a)]">
               <Sparkles className="h-6 w-6" />
             </div>
-            <div className="text-sm font-medium text-foreground">{emptyHint}</div>
+            <div className="text-sm font-medium text-foreground">
+              {emptyHint}
+            </div>
             <div className="mt-1 text-xs text-muted">
               识别结果可合并、共用凭证，提交后写入本地账本
             </div>
@@ -77,6 +102,7 @@ const AgentChatShell: FC<AgentChatShellProps> = ({
         {messages.map((msg) => (
           <div
             key={msg.id}
+            data-message-id={msg.id}
             className={cn(
               "flex",
               msg.role === "user" ? "justify-end" : "justify-start",
@@ -84,7 +110,9 @@ const AgentChatShell: FC<AgentChatShellProps> = ({
           >
             <div
               className={cn(
-                "max-w-[92%] space-y-2",
+                msg.parts.some((part) => part.type === "draftWorkbench")
+                  ? "w-full max-w-full space-y-2"
+                  : "max-w-[92%] space-y-2",
                 msg.role === "user" ? "items-end" : "items-start",
               )}
             >
@@ -127,7 +155,7 @@ const AgentChatShell: FC<AgentChatShellProps> = ({
                       key={`${msg.id}-w-${idx}`}
                       className="rounded-2xl border border-dashed border-border px-3 py-4 text-xs text-muted"
                     >
-                      草稿卡片加载中…
+                      该批草稿已提交或作废
                     </div>
                   );
                 }
@@ -142,8 +170,9 @@ const AgentChatShell: FC<AgentChatShellProps> = ({
             </div>
           </div>
         ))}
-        {sending ? (
-          <div className="text-xs text-muted">正在识别…</div>
+        {sending ? <div className="text-xs text-muted">正在识别…</div> : null}
+        {messages.length ? (
+          <div aria-hidden style={{ height: listPad }} />
         ) : null}
       </div>
 

@@ -16,9 +16,11 @@ import PopUpInput from "component/PopUp/PopUpInput";
 import SelectInfo from "component/KeepAccounts/components/SelectInfo";
 import VoucherShelf from "component/KeepAccounts/components/VoucherShelf";
 import PopUp from "component/PopUp/popUpBoxComponent/popUpRootComponent/PopUp";
+import PortalComponent from "component/PopUp/PortalComponent";
 import styled from "styled-components";
 import Context from "contexts/context";
-import { BaseCategory } from "lib/types";
+import { BaseCategory, normalizeVoucherIds } from "lib/types";
+import { moneyRound } from "lib/money";
 
 const ScrollPanel = styled.div`
   /* 高度上限由外层 PopUp Container 像素锁定，此处只负责内部滚动 */
@@ -28,7 +30,7 @@ const ScrollPanel = styled.div`
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 16px 16px 0;
+  padding: 16px 20px 0;
 `;
 
 const NoteVoucherRow = styled.div`
@@ -37,8 +39,11 @@ const NoteVoucherRow = styled.div`
   gap: 8px;
   margin-top: 12px;
   margin-bottom: 12px;
+  padding-top: 8px;
   overflow: visible;
 `;
+
+export type KeepAccountsMode = "create" | "edit" | "draft";
 
 type Props = {
   id?: string;
@@ -46,6 +51,8 @@ type Props = {
   isVisible: (value: boolean) => void;
   ensure: (record: RecordItem, id?: string) => void;
   show: boolean;
+  /** create 新增入账；edit 改已有账单；draft 只回写草稿不落账 */
+  mode?: KeepAccountsMode;
 };
 
 const emptyRecord: RecordItem = {
@@ -65,7 +72,9 @@ const emptyRecord: RecordItem = {
 const KeepAccounts: FC<Props> = memo((props) => {
   const { incomeTags, currentLedgerId, mainTags } = useContext(Context);
   const defaultBase = useMemo(() => mainTags[0]?.id || "", [mainTags]);
-  const { show, ensure, isVisible, defaultRecord, id } = props;
+  const { show, ensure, isVisible, defaultRecord, id, mode } = props;
+  const resolvedMode: KeepAccountsMode =
+    mode || (id ? "edit" : defaultRecord ? "draft" : "create");
   const [visibleRemark, setVisibleRemark] = useState(false);
   const [record, setRecord] = useState<RecordItem>(emptyRecord);
   const [visibleThis, setVisibleThis] = useState(false);
@@ -99,11 +108,14 @@ const KeepAccounts: FC<Props> = memo((props) => {
       overlayExploreId:
         record.category === "-" ? record.overlayExploreId || "" : "",
       incomeTagId: record.category === "+" ? record.incomeTagId : "",
-      voucherIds: record.voucherIds || [],
+      voucherIds: normalizeVoucherIds(record.voucherIds),
+      amount: moneyRound(record.amount),
     };
 
-    if (id) {
+    if (resolvedMode === "edit") {
       ensure(payload, id);
+    } else if (resolvedMode === "draft") {
+      ensure(payload);
     } else {
       ensure(payload);
       setOutput("clear");
@@ -146,109 +158,119 @@ const KeepAccounts: FC<Props> = memo((props) => {
   }, [show]);
 
   return (
-    <>
-      <PopUp
-        show={visibleThis}
-        isVisible={(value: boolean) => {
-          isVisible(value);
-        }}
+    <PortalComponent>
+      <div
+        className={`fixed inset-0 z-[70] mx-auto max-w-[500px] ${
+          visibleThis || visibleRemark ? "" : "pointer-events-none"
+        }`}
       >
-        <ScrollPanel>
-          <Close onClick={() => isVisible(false)} />
-          <SelectInfo
-            category={record.category}
-            defaultDate={record.createAt}
-            onChangeCategory={(value: Category) => {
-              if (value === "+") {
-                onChange({
-                  category: value,
-                  base: "",
-                  exploreId: "",
-                  overlayExploreId: "",
-                  incomeTagId: incomeTags[0]?.id || "",
-                });
-              } else {
-                onChange({
-                  category: value,
-                  base: defaultBase,
-                  exploreId: "",
-                  overlayExploreId: "",
-                  incomeTagId: "",
-                });
-              }
+        <div className="relative h-full">
+          <PopUp
+            show={visibleThis}
+            isVisible={(value: boolean) => {
+              isVisible(value);
             }}
-            onChangeDate={(value: string) => {
-              onChange({ createAt: value });
+          >
+            <ScrollPanel>
+              <Close onClick={() => isVisible(false)} />
+              <SelectInfo
+                category={record.category}
+                defaultDate={record.createAt}
+                onChangeCategory={(value: Category) => {
+                  if (value === "+") {
+                    onChange({
+                      category: value,
+                      base: "",
+                      exploreId: "",
+                      overlayExploreId: "",
+                      incomeTagId: incomeTags[0]?.id || "",
+                    });
+                  } else {
+                    onChange({
+                      category: value,
+                      base: defaultBase,
+                      exploreId: "",
+                      overlayExploreId: "",
+                      incomeTagId: "",
+                    });
+                  }
+                }}
+                onChangeDate={(value: string) => {
+                  onChange({ createAt: value });
+                }}
+              />
+              <Output
+                key={panelKey}
+                defaultValue={amountSeed}
+                onSubmit={onSubmit}
+                onChange={(value: number) => {
+                  setOutput("");
+                  onChange({ amount: value });
+                }}
+                value={output}
+              />
+              <CategoryPicker
+                category={record.category}
+                base={record.base}
+                exploreId={record.exploreId}
+                overlayExploreId={record.overlayExploreId || ""}
+                incomeTagId={record.incomeTagId}
+                onChange={(value) =>
+                  onChange({
+                    base:
+                      (value.base as BaseCategory | undefined) ?? record.base,
+                    exploreId: value.exploreId ?? record.exploreId,
+                    overlayExploreId:
+                      value.overlayExploreId ?? record.overlayExploreId,
+                    incomeTagId: value.incomeTagId ?? record.incomeTagId,
+                  })
+                }
+              />
+
+              <NoteVoucherRow>
+                <button
+                  type="button"
+                  className="flex h-14 min-w-0 flex-1 items-center rounded-xl bg-[#f7f4ec] px-3 py-2 text-left text-sm leading-snug text-[#6b7280]"
+                  onClick={() => setVisibleRemark(true)}
+                >
+                  <span className="line-clamp-2">
+                    {record.note ? record.note : <span>添加备注</span>}
+                  </span>
+                </button>
+                <VoucherShelf
+                  className="shrink-0"
+                  value={record.voucherIds || []}
+                  unlinkOnRemove={resolvedMode !== "draft"}
+                  onChange={(voucherIds) => onChange({ voucherIds })}
+                />
+              </NoteVoucherRow>
+
+              <Pad
+                value={record.amount}
+                className={record.category === "+" ? "special" : "base"}
+                category={record.category}
+                onChange={(value: string) => setOutput(value)}
+              />
+            </ScrollPanel>
+          </PopUp>
+
+          <PopUpInput
+            isVisible={(value: boolean) => {
+              setVisibleRemark(value);
             }}
-          />
-          <Output
-            key={panelKey}
-            defaultValue={amountSeed}
-            onSubmit={onSubmit}
-            onChange={(value: number) => {
-              setOutput("");
-              onChange({ amount: value });
+            close={() => {
+              setVisibleRemark(false);
             }}
-            value={output}
+            show={visibleRemark}
+            placeholder="请输入备注内容"
+            title="请添加备注"
+            maxLen={30}
+            onChange={(value) => onChange({ note: value })}
+            value={record.note}
           />
-          <CategoryPicker
-            category={record.category}
-            base={record.base}
-            exploreId={record.exploreId}
-            overlayExploreId={record.overlayExploreId || ""}
-            incomeTagId={record.incomeTagId}
-            onChange={(value) =>
-              onChange({
-                base: (value.base as BaseCategory | undefined) ?? record.base,
-                exploreId: value.exploreId ?? record.exploreId,
-                overlayExploreId:
-                  value.overlayExploreId ?? record.overlayExploreId,
-                incomeTagId: value.incomeTagId ?? record.incomeTagId,
-              })
-            }
-          />
-
-          <NoteVoucherRow>
-            <button
-              type="button"
-              className="flex h-14 min-w-0 flex-1 items-center rounded-xl bg-[#f7f4ec] px-3 py-2 text-left text-sm leading-snug text-[#6b7280]"
-              onClick={() => setVisibleRemark(true)}
-            >
-              <span className="line-clamp-2">
-                {record.note ? record.note : <span>添加备注</span>}
-              </span>
-            </button>
-            <VoucherShelf
-              className="shrink-0"
-              value={record.voucherIds || []}
-              onChange={(voucherIds) => onChange({ voucherIds })}
-            />
-          </NoteVoucherRow>
-
-          <Pad
-            value={record.amount}
-            className={record.category === "+" ? "special" : "base"}
-            category={record.category}
-            onChange={(value: string) => setOutput(value)}
-          />
-        </ScrollPanel>
-      </PopUp>
-
-      <PopUpInput
-        isVisible={(value: boolean) => {
-          setVisibleRemark(value);
-        }}
-        close={() => {
-          setVisibleRemark(false);
-        }}
-        show={visibleRemark}
-        placeholder="请输入备注内容"
-        title="请添加备注"
-        maxLen={30}
-        onChange={(value) => onChange({ note: value })}
-        value={record.note}
-      />
-    </>
+        </div>
+      </div>
+    </PortalComponent>
   );
 });
 

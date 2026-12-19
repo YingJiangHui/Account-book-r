@@ -2,10 +2,11 @@ import React, { FC, useEffect, useMemo, useRef, useState } from "react";
 import Lightbox from "yet-another-react-lightbox";
 // CRA/webpack4 不支持 package exports，需直指 dist
 import "yet-another-react-lightbox/dist/styles.css";
-import { Plus, X } from "components/icons";
+import { Plus } from "components/icons";
+import FloatRemoveButton from "component/common/FloatRemoveButton";
 import { compressImage, createVoucherId } from "lib/compressImage";
 import { getVoucher, putVoucher, unlinkVouchersIfUnreferenced } from "lib/db";
-import { MAX_VOUCHERS_PER_RECORD } from "lib/types";
+import { MAX_VOUCHERS_PER_RECORD, VOUCHER_LIMIT_HINT } from "lib/types";
 import { cn } from "lib/utils";
 
 type Props = {
@@ -13,6 +14,7 @@ type Props = {
   onChange: (ids: string[]) => void;
   readOnly?: boolean;
   className?: string;
+  unlinkOnRemove?: boolean;
 };
 
 const SLOT_REM = 3.5;
@@ -114,6 +116,7 @@ const VoucherShelf: FC<Props> = ({
   onChange,
   readOnly = false,
   className,
+  unlinkOnRemove = true,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -135,7 +138,8 @@ const VoucherShelf: FC<Props> = ({
   const uploadFiles = async (files: FileList | null) => {
     if (!files || !files.length || readOnly) return;
     if (remain <= 0) {
-      window.alert(`最多上传 ${MAX_VOUCHERS_PER_RECORD} 张凭证`);
+      window.alert(VOUCHER_LIMIT_HINT);
+      if (inputRef.current) inputRef.current.value = "";
       return;
     }
     setBusy(true);
@@ -167,7 +171,9 @@ const VoucherShelf: FC<Props> = ({
     if (readOnly) return;
     const next = value.filter((item) => item !== id);
     onChange(next);
-    await unlinkVouchersIfUnreferenced([id], { extraKeepIds: next });
+    if (unlinkOnRemove) {
+      await unlinkVouchersIfUnreferenced([id], { extraKeepIds: next });
+    }
     setActiveIndex((idx) => {
       if (!next.length) {
         setOpen(false);
@@ -189,7 +195,7 @@ const VoucherShelf: FC<Props> = ({
   const showAddGap = addSlots > 0 && value.length > 0;
 
   return (
-    <div className={cn("relative h-14 overflow-visible", className)}>
+    <div className={cn("relative h-14 overflow-visible pr-3", className)}>
       <div
         className="flex h-14 items-center overflow-visible"
         style={readOnly ? undefined : { width: SHELF_WIDTH }}
@@ -197,7 +203,7 @@ const VoucherShelf: FC<Props> = ({
         {!readOnly ? (
           <button
             type="button"
-            disabled={busy || addSlots <= 0}
+            disabled={busy}
             aria-hidden={addSlots <= 0}
             tabIndex={addSlots <= 0 ? -1 : undefined}
             className={cn(
@@ -213,7 +219,10 @@ const VoucherShelf: FC<Props> = ({
               transitionDuration: `${ANIM_MS}ms`,
             }}
             onClick={() => {
-              if (addSlots <= 0) return;
+              if (addSlots <= 0) {
+                window.alert(VOUCHER_LIMIT_HINT);
+                return;
+              }
               inputRef.current?.click();
             }}
           >
@@ -265,19 +274,10 @@ const VoucherShelf: FC<Props> = ({
                   )}
                 </button>
                 {!readOnly ? (
-                  <button
-                    type="button"
-                    aria-label="删除凭证"
-                    className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#5c5346]"
-                    style={{
-                      border: "2px solid rgba(154, 123, 26, 0.8)",
-                      boxShadow:
-                        "0 2px 6px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.05)",
-                    }}
+                  <FloatRemoveButton
+                    ariaLabel="删除凭证"
                     onClick={() => void onRemove(id)}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
+                  />
                 ) : null}
               </div>
             </div>

@@ -10,33 +10,35 @@ import React, {
 import dayjs from "dayjs";
 import Layout from "component/common/Layout";
 import DelayedReady from "component/common/DelayedReady";
-import AgentChatShell, {
-  AgentChatMessage,
-} from "component/ai/AgentChatShell";
-import { BookkeepingDraftWorkbenchProps } from "component/ai/BookkeepingDraftWorkbench";
+import { Skeleton } from "component/common/Skeleton";
+import AgentChatShell, { AgentChatMessage } from "component/ai/AgentChatShell";
+import {
+  BookkeepingDraftWorkbenchProps,
+  DraftHistoryState,
+} from "component/ai/BookkeepingDraftWorkbench";
 import Context from "contexts/context";
-import { compressImage } from "lib/compressImage";
+import { compressImage, createVoucherId } from "lib/compressImage";
 import {
   LlmDraft,
   LlmDraftItem,
-  clearLlmDraft,
+  collectAllDraftVoucherIds,
+  collectDraftHistoryItems,
+  collectDraftItems,
   collectDraftVoucherIds,
+  createDraftBatchId,
   createDraftClientKey,
-  getLlmDraft,
+  getLlmDrafts,
   normalizeDraftItem,
-  removeLlmDraftItems,
-  saveLlmDraft,
+  removeLlmDraftBatch,
+  saveLlmDrafts,
+  upsertLlmDraft,
 } from "lib/llmDraft";
-import { unlinkVouchersIfUnreferenced } from "lib/db";
+import { putVoucher, unlinkVouchersIfUnreferenced } from "lib/db";
 import { moneyFormat, moneyRound } from "lib/money";
 import { newUlid } from "lib/ulid";
-import {
-  batchCreateRecords,
-  extractBookkeeping,
-  isLoggedIn,
-} from "lib/sync";
+import { batchCreateRecords, extractBookkeeping, isLoggedIn } from "lib/sync";
 import type { LlmExtractItem } from "lib/sync";
-import { MainTag } from "lib/types";
+import { ExploreTag, IncomeTag, MainTag } from "lib/types";
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -68,11 +70,17 @@ function extractItemsToDraft(
   return items.map((item) => {
     const suggested = item.suggestedMainTag || "";
     const base = item.base || mapSuggestedBase(suggested, mainTags);
+    const note = item.note || "";
+    const shortNote = (item.shortNote || "").trim();
+    const noteSimplified = Boolean(shortNote);
     return normalizeDraftItem({
       clientKey: createDraftClientKey(),
       amount: moneyRound(Number(item.amount) || 0),
       createAt: item.createAt || "",
-      note: item.note || "",
+      note: noteSimplified ? shortNote : note,
+      originalNote: note,
+      shortNote,
+      noteSimplified,
       category: item.category === "+" ? "+" : "-",
       base,
       exploreId: item.exploreId || "",
@@ -84,21 +92,57 @@ function extractItemsToDraft(
   });
 }
 
+function buildTagCatalog(
+  mainTags: MainTag[],
+  exploreTags: ExploreTag[],
+  incomeTags: IncomeTag[],
+) {
+  return {
+    mainTags: mainTags.map((tag) => ({
+      ...tag,
+      id: String(tag.id),
+      name: tag.name,
+    })),
+    exploreTags: exploreTags.map((tag) => ({
+      ...tag,
+      id: String(tag.id),
+      text: tag.text,
+      parent: tag.parent,
+    })),
+    incomeTags: incomeTags.map((tag) => ({
+      ...tag,
+      id: String(tag.id),
+      text: tag.text,
+    })),
+  };
+}
+
 const AiBookkeeping: FC = () => {
-  const { createRecord, currentLedgerId, mainTags, ready } =
-    useContext(Context);
+  const {
+    createRecord,
+    currentLedgerId,
+    mainTags,
+    exploreTags,
+    incomeTags,
+    ready,
+  } = useContext(Context);
   const [messages, setMessages] = useState<AgentChatMessage[]>([]);
   const [sending, setSending] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [draft, setDraft] = useState<LlmDraft | null>(null);
+  const [submittingId, setSubmittingId] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<LlmDraft[]>([]);
+  const [pendingAutoAttach, setPendingAutoAttach] = useState<
+    Record<string, string>
+  >({});
   const [errorsByClientKey, setErrorsByClientKey] = useState<
     Record<string, string>
   >({});
-  const [activeWorkbenchKey, setActiveWorkbenchKey] = useState<string | null>(
-    null,
-  );
   const restoredRef = useRef(false);
   const objectUrlsRef = useRef<string[]>([]);
+  const draftsRef = useRef<LlmDraft[]>([]);
+
+  useEffect(() => {
+    draftsRef.current = drafts;
+  }, [drafts]);
 
   useEffect(() => {
     const urls = objectUrlsRef.current;
@@ -107,42 +151,47 @@ const AiBookkeeping: FC = () => {
     };
   }, []);
 
-  const persistDraft = useCallback(async (next: LlmDraft | null) => {
-    if (!next || !next.items.length) {
-      await clearLlmDraft();
-      setDraft(null);
-      return;
-    }
-    const saved = await saveLlmDraft(next);
-    setDraft(saved);
+  const persistDrafts = useCallback(async (next: LlmDraft[]) => {
+    const saved = await saveLlmDrafts(next);
+    draftsRef.current = saved;
+    setDrafts(saved);
+    return saved;
   }, []);
 
   useEffect(() => {
     if (!ready || restoredRef.current) return;
     restoredRef.current = true;
     void (async () => {
-      const existing = await getLlmDraft();
-      if (!existing?.items.length) return;
-      setDraft(existing);
-      const key = `wb-${existing.updatedAt || "restored"}`;
-      setActiveWorkbenchKey(key);
+      const existing = await getLlmDrafts();
+      if (!existing.length) return;
+      draftsRef.current = existing;
+      setDrafts(existing);
+      const total = existing.reduce(
+        (sum, batch) => sum + batch.items.length,
+        0,
+      );
       setMessages([
         {
           id: newUlid(),
           role: "system",
-          parts: [{ type: "text", text: "有未提交的识别结果，已从本地恢复" }],
-        },
-        {
-          id: newUlid(),
-          role: "assistant",
           parts: [
             {
               type: "text",
-              text: `已恢复 ${existing.items.length} 条草稿，可继续编辑后提交`,
+              text: `有未提交的识别结果，已从本地恢复 ${existing.length} 批、共 ${total} 条`,
             },
-            { type: "draftWorkbench", workbenchKey: key },
           ],
         },
+        ...existing.map((batch) => ({
+          id: newUlid(),
+          role: "assistant" as const,
+          parts: [
+            {
+              type: "text" as const,
+              text: `已恢复 ${batch.items.length} 条草稿，可继续编辑后提交`,
+            },
+            { type: "draftWorkbench" as const, workbenchKey: batch.id },
+          ],
+        })),
       ]);
     })();
   }, [ready]);
@@ -158,6 +207,7 @@ const AiBookkeeping: FC = () => {
       imageBase64?: string;
       imageMime?: string;
       previewUrl?: string;
+      voucherBlob?: Blob;
     }) => {
       if (!isLoggedIn()) {
         appendMessages([
@@ -175,7 +225,6 @@ const AiBookkeeping: FC = () => {
         return;
       }
       setSending(true);
-      setErrorsByClientKey({});
       try {
         const userParts: AgentChatMessage["parts"] = [];
         if (input.mode === "text" && input.text) {
@@ -184,9 +233,7 @@ const AiBookkeeping: FC = () => {
         if (input.previewUrl) {
           userParts.push({ type: "image", url: input.previewUrl });
         }
-        appendMessages([
-          { id: newUlid(), role: "user", parts: userParts },
-        ]);
+        appendMessages([{ id: newUlid(), role: "user", parts: userParts }]);
 
         const res = await extractBookkeeping({
           mode: input.mode,
@@ -194,6 +241,7 @@ const AiBookkeeping: FC = () => {
           imageBase64: input.imageBase64,
           imageMime: input.imageMime,
           now: dayjs().format("YYYY-MM-DDTHH:mm:ss"),
+          tags: buildTagCatalog(mainTags, exploreTags, incomeTags),
         });
         const items = extractItemsToDraft(res.items || [], mainTags);
         if (!items.length) {
@@ -204,21 +252,34 @@ const AiBookkeeping: FC = () => {
               parts: [
                 {
                   type: "text",
-                  text: res.rawSummary || "没有识别到可记账条目，请换一张图或再说一次。",
+                  text:
+                    res.rawSummary ||
+                    "没有识别到可记账条目，请换一张图或再说一次。",
                 },
               ],
             },
           ]);
           return;
         }
-        const nextDraft: LlmDraft = {
+        const batch: LlmDraft = {
+          id: createDraftBatchId(),
           updatedAt: new Date().toISOString(),
           source: input.mode,
           items,
+          past: [],
+          future: [],
         };
-        await persistDraft(nextDraft);
-        const key = `wb-${Date.now()}`;
-        setActiveWorkbenchKey(key);
+        const saved = await upsertLlmDraft(batch);
+        draftsRef.current = saved;
+        setDrafts(saved);
+        if (input.mode === "image" && input.voucherBlob) {
+          const voucherId = createVoucherId();
+          await putVoucher(voucherId, input.voucherBlob);
+          setPendingAutoAttach((prev) => ({
+            ...prev,
+            [batch.id]: voucherId,
+          }));
+        }
         appendMessages([
           {
             id: newUlid(),
@@ -227,10 +288,9 @@ const AiBookkeeping: FC = () => {
               {
                 type: "text",
                 text:
-                  res.rawSummary ||
-                  `识别到 ${items.length} 条，请核对后提交`,
+                  res.rawSummary || `识别到 ${items.length} 条，请核对后提交`,
               },
-              { type: "draftWorkbench", workbenchKey: key },
+              { type: "draftWorkbench", workbenchKey: batch.id },
             ],
           },
         ]);
@@ -255,7 +315,7 @@ const AiBookkeeping: FC = () => {
         setSending(false);
       }
     },
-    [appendMessages, mainTags, persistDraft],
+    [appendMessages, exploreTags, incomeTags, mainTags],
   );
 
   const onSendText = useCallback(
@@ -276,37 +336,85 @@ const AiBookkeeping: FC = () => {
         imageBase64,
         imageMime: "image/jpeg",
         previewUrl,
+        voucherBlob: compressed,
       });
     },
     [runExtract],
   );
 
   const onDraftChange = useCallback(
-    (items: LlmDraftItem[]) => {
-      const prevIds = collectDraftVoucherIds(draft?.items);
-      const nextIds = new Set(collectDraftVoucherIds(items));
-      const removed = prevIds.filter((id) => !nextIds.has(id));
-      const next: LlmDraft = {
-        updatedAt: draft?.updatedAt || new Date().toISOString(),
-        source: draft?.source || "mixed",
-        items,
-      };
-      setDraft(next);
+    (batchId: string, items: LlmDraftItem[], history: DraftHistoryState) => {
+      const prev = draftsRef.current;
+      const current = prev.find((batch) => batch.id === batchId);
+      if (!current) return;
+      const next = items.length
+        ? prev.map((batch) =>
+            batch.id === batchId
+              ? {
+                  ...batch,
+                  items,
+                  past: history.past,
+                  future: history.future,
+                  updatedAt: new Date().toISOString(),
+                }
+              : batch,
+          )
+        : prev.filter((batch) => batch.id !== batchId);
+      draftsRef.current = next;
+      setDrafts(next);
       void (async () => {
-        await persistDraft(items.length ? next : null);
-        if (removed.length) {
-          await unlinkVouchersIfUnreferenced(removed, { draftItems: items });
+        await persistDrafts(next);
+        if (!items.length) {
+          const voucherIds = collectDraftVoucherIds(
+            collectDraftHistoryItems(current),
+          );
+          if (voucherIds.length) {
+            await unlinkVouchersIfUnreferenced(voucherIds, {
+              draftItems: collectDraftItems(next),
+            });
+          }
         }
       })();
     },
-    [draft, persistDraft],
+    [persistDrafts],
+  );
+
+  const onDiscardDraft = useCallback(
+    async (batchId: string) => {
+      const target = draftsRef.current.find((batch) => batch.id === batchId);
+      const voucherIds = collectAllDraftVoucherIds(target ? [target] : []);
+      const next = await removeLlmDraftBatch(batchId);
+      draftsRef.current = next;
+      setDrafts(next);
+      if (voucherIds.length) {
+        await unlinkVouchersIfUnreferenced(voucherIds, {
+          draftItems: collectDraftItems(next),
+        });
+      }
+      appendMessages([
+        {
+          id: newUlid(),
+          role: "assistant",
+          parts: [{ type: "text", text: "已作废该批识别草稿。" }],
+        },
+      ]);
+    },
+    [appendMessages],
   );
 
   const onSubmitDraft = useCallback(
-    async (items: LlmDraftItem[]) => {
-      if (!items.length || submitting) return;
-      setSubmitting(true);
-      setErrorsByClientKey({});
+    async (batchId: string, items: LlmDraftItem[]) => {
+      if (!items.length || submittingId) return;
+      const batch = draftsRef.current.find((row) => row.id === batchId);
+      if (!batch) return;
+      setSubmittingId(batchId);
+      setErrorsByClientKey((prev) => {
+        const nextErrors = { ...prev };
+        items.forEach((item) => {
+          delete nextErrors[item.clientKey];
+        });
+        return nextErrors;
+      });
       try {
         const withLocal: LlmDraftItem[] = [];
         for (const item of items) {
@@ -320,21 +428,35 @@ const AiBookkeeping: FC = () => {
               incomeTagId: item.incomeTagId || "",
               amount: moneyRound(item.amount),
               note: item.note || "",
-              createAt:
-                item.createAt ||
-                dayjs().format("YYYY-MM-DDTHH:mm:ss"),
+              createAt: item.createAt || dayjs().format("YYYY-MM-DDTHH:mm:ss"),
               ledgerId: currentLedgerId,
               voucherIds: item.voucherIds || [],
             });
           }
           withLocal.push(
-            normalizeDraftItem({ ...item, localRecordId, lastError: undefined }),
+            normalizeDraftItem({
+              ...item,
+              localRecordId,
+              lastError: undefined,
+            }),
           );
         }
 
+        const dropBatch = async () => {
+          const next = draftsRef.current.filter((row) => row.id !== batchId);
+          await persistDrafts(next);
+        };
+
         if (!isLoggedIn()) {
-          await persistDraft(null);
-          setActiveWorkbenchKey(null);
+          await dropBatch();
+          const leftoverVouchers = collectDraftVoucherIds(
+            collectDraftHistoryItems(batch),
+          );
+          if (leftoverVouchers.length) {
+            await unlinkVouchersIfUnreferenced(leftoverVouchers, {
+              draftItems: collectDraftItems(draftsRef.current),
+            });
+          }
           appendMessages([
             {
               id: newUlid(),
@@ -350,12 +472,17 @@ const AiBookkeeping: FC = () => {
           return;
         }
 
-        // 先落草稿（含 localRecordId），整批推服失败时可重试且不重复建本地账
-        await persistDraft({
-          updatedAt: new Date().toISOString(),
-          source: draft?.source || "mixed",
-          items: withLocal,
-        });
+        await persistDrafts(
+          draftsRef.current.map((row) =>
+            row.id === batchId
+              ? {
+                  ...row,
+                  items: withLocal,
+                  updatedAt: new Date().toISOString(),
+                }
+              : row,
+          ),
+        );
 
         const payload = withLocal.map((item) => ({
           clientKey: item.clientKey,
@@ -367,8 +494,7 @@ const AiBookkeeping: FC = () => {
           incomeTagId: item.incomeTagId || "",
           amount: moneyFormat(item.amount),
           note: item.note || "",
-          createAt:
-            item.createAt || dayjs().format("YYYY-MM-DDTHH:mm:ss"),
+          createAt: item.createAt || dayjs().format("YYYY-MM-DDTHH:mm:ss"),
           ledgerId: currentLedgerId,
           voucherIds: item.voucherIds || [],
         }));
@@ -389,19 +515,19 @@ const AiBookkeeping: FC = () => {
           }
           const error = row?.error || "同步失败";
           nextErrors[item.clientKey] = error;
-          failed.push(
-            normalizeDraftItem({ ...item, lastError: error }),
-          );
+          failed.push(normalizeDraftItem({ ...item, lastError: error }));
         });
 
-        if (okKeys.length) {
-          await removeLlmDraftItems(okKeys);
-        }
-
         if (!failed.length) {
-          await persistDraft(null);
-          setActiveWorkbenchKey(null);
-          setErrorsByClientKey({});
+          await dropBatch();
+          const leftoverVouchers = collectDraftVoucherIds(
+            collectDraftHistoryItems(batch),
+          );
+          if (leftoverVouchers.length) {
+            await unlinkVouchersIfUnreferenced(leftoverVouchers, {
+              draftItems: collectDraftItems(draftsRef.current),
+            });
+          }
           appendMessages([
             {
               id: newUlid(),
@@ -417,13 +543,28 @@ const AiBookkeeping: FC = () => {
           return;
         }
 
-        const remain: LlmDraft = {
-          updatedAt: new Date().toISOString(),
-          source: draft?.source || "mixed",
-          items: failed,
-        };
-        await persistDraft(remain);
-        setErrorsByClientKey(nextErrors);
+        await persistDrafts(
+          draftsRef.current.map((row) =>
+            row.id === batchId
+              ? {
+                  ...row,
+                  items: failed,
+                  past: [],
+                  future: [],
+                  updatedAt: new Date().toISOString(),
+                }
+              : row,
+          ),
+        );
+        const droppedVouchers = collectDraftVoucherIds(
+          collectDraftHistoryItems(batch),
+        );
+        if (droppedVouchers.length) {
+          await unlinkVouchersIfUnreferenced(droppedVouchers, {
+            draftItems: collectDraftItems(draftsRef.current),
+          });
+        }
+        setErrorsByClientKey((prev) => ({ ...prev, ...nextErrors }));
         appendMessages([
           {
             id: newUlid(),
@@ -454,35 +595,69 @@ const AiBookkeeping: FC = () => {
         ]);
         throw error;
       } finally {
-        setSubmitting(false);
+        setSubmittingId(null);
       }
     },
-    [appendMessages, createRecord, currentLedgerId, draft, persistDraft, submitting],
+    [
+      appendMessages,
+      createRecord,
+      currentLedgerId,
+      persistDrafts,
+      submittingId,
+    ],
   );
 
   const workbenches = useMemo(() => {
-    if (!activeWorkbenchKey || !draft?.items.length) return {};
-    const props: BookkeepingDraftWorkbenchProps = {
-      items: draft.items,
-      onChange: onDraftChange,
-      onSubmit: onSubmitDraft,
-      submitting,
-      errorsByClientKey,
-      compact: true,
-    };
-    return { [activeWorkbenchKey]: props };
+    const map: Record<string, BookkeepingDraftWorkbenchProps> = {};
+    drafts.forEach((batch) => {
+      map[batch.id] = {
+        items: batch.items,
+        past: batch.past || [],
+        future: batch.future || [],
+        onChange: (items, history) => onDraftChange(batch.id, items, history),
+        onSubmit: (items) => onSubmitDraft(batch.id, items),
+        onDiscard: () => onDiscardDraft(batch.id),
+        submitting: submittingId === batch.id,
+        errorsByClientKey,
+        compact: true,
+        autoAttachVoucherId: pendingAutoAttach[batch.id],
+        onAutoAttachConsumed: () => {
+          setPendingAutoAttach((prev) => {
+            if (!prev[batch.id]) return prev;
+            const next = { ...prev };
+            delete next[batch.id];
+            return next;
+          });
+        },
+      };
+    });
+    return map;
   }, [
-    activeWorkbenchKey,
-    draft,
+    drafts,
     errorsByClientKey,
+    onDiscardDraft,
     onDraftChange,
     onSubmitDraft,
-    submitting,
+    pendingAutoAttach,
+    submittingId,
   ]);
 
   return (
     <Layout>
-      <DelayedReady ready={ready} fallback={null}>
+      <DelayedReady
+        resetKey={currentLedgerId}
+        skeleton={
+          <div
+            className="space-y-3 px-4 py-6"
+            aria-busy="true"
+            aria-label="加载中"
+          >
+            <Skeleton className="mx-auto h-12 w-12 rounded-2xl" />
+            <Skeleton className="mx-auto h-4 w-48" />
+            <Skeleton className="mx-auto h-3 w-64" />
+          </div>
+        }
+      >
         <div className="flex h-full min-h-0 flex-col">
           <div className="border-b border-border px-4 py-2 text-sm font-medium">
             AI 记账

@@ -8,13 +8,13 @@ import {
   IconWrapper,
   Info,
   Main,
-  DelRecord,
 } from "component/Records/style";
 import { NavLink } from "react-router-dom";
 import monetaryUnit from "../../lib/monetaryUnitFormat";
 import Context from "contexts/context";
-import { ImageIcon, Trash2, Wallet } from "components/icons";
+import { ImageIcon, Wallet } from "components/icons";
 import MainTagIcon from "lib/mainTagIcon";
+import SwipeToDelete from "component/common/SwipeToDelete";
 
 type Props = {
   onRemove: (id: string) => void;
@@ -58,52 +58,6 @@ const Records: FC<Props> = (props) => {
     }
   };
 
-  let startValue = 0;
-  let moveValue = 0;
-  const touchStart = (e: React.TouchEvent) => {
-    const dom = e.currentTarget as HTMLLIElement;
-    dom.style.transition = "";
-    const left = parseFloat(dom.style.left || "0");
-    if (left !== 0) {
-      startValue = e.targetTouches[0].clientX - left;
-    } else {
-      startValue = e.targetTouches[0].clientX;
-    }
-  };
-  let stack: number[] = [];
-
-  const touchEnd = (e: React.TouchEvent) => {
-    const dom = e.currentTarget as HTMLLIElement;
-    dom.style.transition = "left 0.2s";
-
-    if (!(Math.abs(stack[stack.length - 2] - stack[stack.length - 1]) === 0)) {
-      moveValue = stack[stack.length - 1] < stack[stack.length - 2] ? -75 : 0;
-    } else {
-      moveValue = dom.offsetLeft < -35 ? -75 : 0;
-    }
-    stack.length = 0;
-    dom.style.left = `${moveValue}px`;
-  };
-
-  const touchMove = (e: React.TouchEvent) => {
-    moveValue = e.targetTouches[0].clientX - startValue;
-    const dom = e.currentTarget as HTMLLIElement;
-    if (moveValue > 0) {
-      moveValue = 0;
-    }
-    if (moveValue <= -75) {
-      moveValue = -75;
-    }
-
-    if (
-      stack.length < 2 ||
-      !(stack[stack.length - 1] === stack[stack.length - 2])
-    ) {
-      stack = [stack[stack.length - 1]].concat([moveValue]);
-    }
-    dom.style.left = `${moveValue}px`;
-  };
-
   return (
     <Wrapper>
       <header>
@@ -124,51 +78,44 @@ const Records: FC<Props> = (props) => {
         <ol>
           {records.map((record) => (
             <NavLink key={record.id} to={"/detail/record/" + record.id}>
-              <li
-                onTouchMove={(e: React.TouchEvent) => {
-                  touchMove(e);
-                }}
-                onTouchStart={(e: React.TouchEvent) => touchStart(e)}
-                onTouchEnd={(e: React.TouchEvent) => touchEnd(e)}
-              >
-                <DelRecord
-                  onClick={(e: React.MouseEvent) => {
-                    e.preventDefault();
-                    onRemove(record.id);
-                  }}
+              <li>
+                <SwipeToDelete
+                  className="w-full"
+                  contentClassName="flex w-full items-center bg-white"
+                  deleteAriaLabel="删除账单"
+                  onDelete={() => onRemove(record.id)}
                 >
-                  <Trash2 className="h-5 w-5 text-white" />
-                </DelRecord>
-                <IconWrapper>
-                  <div
-                    className={cn(
-                      "flex h-10 w-10 items-center justify-center rounded-full",
-                      record.category === "+"
-                        ? "bg-primary-soft text-primary-deep"
-                        : "bg-primary text-white",
-                    )}
-                  >
-                    {iconOf(record)}
-                  </div>
-                </IconWrapper>
-                <Info className="info">
-                  <Do>
-                    <li>{recordLabel(record)}</li>
-                    <li className="done flex items-center gap-1">
-                      <span>
-                        {dayjs(record.createAt).format("HH:mm")}
-                        {record.note ? ` | ${record.note}` : ""}
-                      </span>
-                      {record.voucherIds && record.voucherIds.length > 0 ? (
-                        <ImageIcon className="h-3.5 w-3.5 shrink-0 text-muted" />
-                      ) : null}
-                    </li>
-                  </Do>
-                  <Amount>
-                    {(record.category === "+" ? "+" : "-") +
-                      monetaryUnit(record.amount, true)}
-                  </Amount>
-                </Info>
+                  <IconWrapper>
+                    <div
+                      className={cn(
+                        "flex h-10 w-10 items-center justify-center rounded-full",
+                        record.category === "+"
+                          ? "bg-primary-soft text-primary-deep"
+                          : "bg-primary text-white",
+                      )}
+                    >
+                      {iconOf(record)}
+                    </div>
+                  </IconWrapper>
+                  <Info className="info">
+                    <Do>
+                      <li>{recordLabel(record)}</li>
+                      <li className="done flex items-center gap-1">
+                        <span>
+                          {dayjs(record.createAt).format("HH:mm")}
+                          {record.note ? ` | ${record.note}` : ""}
+                        </span>
+                        {record.voucherIds && record.voucherIds.length > 0 ? (
+                          <ImageIcon className="h-3.5 w-3.5 shrink-0 text-muted" />
+                        ) : null}
+                      </li>
+                    </Do>
+                    <Amount>
+                      {(record.category === "+" ? "+" : "-") +
+                        monetaryUnit(record.amount, true)}
+                    </Amount>
+                  </Info>
+                </SwipeToDelete>
               </li>
             </NavLink>
           ))}

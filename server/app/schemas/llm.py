@@ -7,6 +7,28 @@ from pydantic import Field, field_validator
 from app.schemas.common import CamelModel
 
 
+class LlmMainTagIn(CamelModel):
+    id: str
+    name: str = ""
+
+
+class LlmExploreTagIn(CamelModel):
+    id: str
+    text: str = ""
+    parent: str = ""
+
+
+class LlmIncomeTagIn(CamelModel):
+    id: str
+    text: str = ""
+
+
+class LlmTagCatalog(CamelModel):
+    main_tags: list[LlmMainTagIn] = Field(default_factory=list)
+    explore_tags: list[LlmExploreTagIn] = Field(default_factory=list)
+    income_tags: list[LlmIncomeTagIn] = Field(default_factory=list)
+
+
 class LlmExtractRequest(CamelModel):
     mode: Literal["image", "text"]
     text: str | None = None
@@ -16,12 +38,15 @@ class LlmExtractRequest(CamelModel):
     image_mime: str = "image/jpeg"
     now: str | None = None
     """客户端当前本地时间 ISO，供相对时间解析。"""
+    tags: LlmTagCatalog | None = None
+    """用户当前标签词表，供模型填写合法 id。"""
 
 
 class LlmExtractItem(CamelModel):
     amount: str
     create_at: str = ""
     note: str = ""
+    short_note: str = ""
     category: Literal["-", "+"] = "-"
     base: str = ""
     explore_id: str = ""

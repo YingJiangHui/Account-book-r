@@ -47,6 +47,14 @@ class Settings(BaseSettings):
         return f"{base}/oidc/jwks"
 
     @property
+    def logto_fetch_endpoint(self) -> str:
+        """出站请求把 localhost 换成 127.0.0.1，避免连不上 Docker 绑定。"""
+        endpoint = self.logto_endpoint.rstrip("/")
+        if "://localhost" in endpoint:
+            return endpoint.replace("://localhost", "://127.0.0.1")
+        return endpoint
+
+    @property
     def issuer(self) -> str:
         if self.logto_issuer:
             return self.logto_issuer

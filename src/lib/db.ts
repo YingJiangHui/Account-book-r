@@ -487,11 +487,12 @@ export async function unlinkVouchersIfUnreferenced(
   if (!unique.length) return;
 
   const data = getData();
-  const { getLlmDraft, collectDraftVoucherIds } = await import("./llmDraft");
+  const { getLlmDrafts, collectDraftItems, collectDraftVoucherIds } =
+    await import("./llmDraft");
   const draftItems =
     overrides && "draftItems" in overrides
       ? overrides.draftItems
-      : (await getLlmDraft())?.items || [];
+      : collectDraftItems(await getLlmDrafts());
 
   const refs = new Set<string>();
   data.records.forEach((record) => {
@@ -513,13 +514,11 @@ export async function unlinkVouchersIfUnreferenced(
 /** 当前仍被账目或 LLM 草稿引用的凭证 id */
 export async function collectAllReferencedVoucherIds(): Promise<string[]> {
   const data = getData();
-  const { getLlmDraft, collectDraftVoucherIds } = await import("./llmDraft");
-  const draft = await getLlmDraft();
+  const { getLlmDrafts, collectAllDraftVoucherIds } =
+    await import("./llmDraft");
+  const drafts = await getLlmDrafts();
   return Array.from(
-    new Set([
-      ...collectVoucherIds(data),
-      ...collectDraftVoucherIds(draft?.items),
-    ]),
+    new Set([...collectVoucherIds(data), ...collectAllDraftVoucherIds(drafts)]),
   );
 }
 

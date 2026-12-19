@@ -1,8 +1,9 @@
 import React, { FC, useEffect, useRef, useState } from "react";
-import { ImageIcon, Plus, X } from "components/icons";
+import { ImageIcon, Plus } from "components/icons";
+import FloatRemoveButton from "component/common/FloatRemoveButton";
 import { compressImage, createVoucherId } from "lib/compressImage";
 import { getVoucher, putVoucher, unlinkVouchersIfUnreferenced } from "lib/db";
-import { MAX_VOUCHERS_PER_RECORD } from "lib/types";
+import { MAX_VOUCHERS_PER_RECORD, VOUCHER_LIMIT_HINT } from "lib/types";
 import { cn } from "lib/utils";
 
 type Props = {
@@ -57,7 +58,8 @@ const VoucherPicker: FC<Props> = ({
     if (!files || !files.length || readOnly) return;
     const remain = MAX_VOUCHERS_PER_RECORD - value.length;
     if (remain <= 0) {
-      window.alert(`最多上传 ${MAX_VOUCHERS_PER_RECORD} 张凭证`);
+      window.alert(VOUCHER_LIMIT_HINT);
+      if (inputRef.current) inputRef.current.value = "";
       return;
     }
     setBusy(true);
@@ -106,7 +108,7 @@ const VoucherPicker: FC<Props> = ({
         className={cn(
           "flex flex-wrap items-start",
           compact ? "gap-1.5" : "gap-2",
-          !readOnly ? "pr-1 pt-1" : "",
+          !readOnly ? "pr-3 pt-3" : "",
         )}
       >
         {compact && !readOnly && value.length === 0 ? (
@@ -138,23 +140,14 @@ const VoucherPicker: FC<Props> = ({
               )}
             </button>
             {!readOnly ? (
-              <button
-                type="button"
-                aria-label="删除凭证"
-                className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#5c5346]"
-                style={{
-                  border: "2px solid rgba(154, 123, 26, 0.8)",
-                  boxShadow:
-                    "0 2px 6px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.05)",
-                }}
+              <FloatRemoveButton
+                ariaLabel="删除凭证"
                 onClick={() => void onRemove(id)}
-              >
-                <X className="h-3 w-3" />
-              </button>
+              />
             ) : null}
           </div>
         ))}
-        {!readOnly && value.length < MAX_VOUCHERS_PER_RECORD ? (
+        {!readOnly ? (
           <button
             type="button"
             disabled={busy}
@@ -162,7 +155,13 @@ const VoucherPicker: FC<Props> = ({
               "flex shrink-0 flex-col items-center justify-center rounded-lg border border-dashed border-border text-muted",
               thumbClass,
             )}
-            onClick={() => inputRef.current?.click()}
+            onClick={() => {
+              if (value.length >= MAX_VOUCHERS_PER_RECORD) {
+                window.alert(VOUCHER_LIMIT_HINT);
+                return;
+              }
+              inputRef.current?.click();
+            }}
           >
             <Plus className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
             {!compact ? <span className="mt-0.5 text-[10px]">添加</span> : null}

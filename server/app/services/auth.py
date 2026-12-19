@@ -63,7 +63,7 @@ def verify_access_token(token: str, settings: Settings | None = None) -> dict[st
 def _fetch_email_from_userinfo(
     access_token: str, settings: Settings
 ) -> str | None:
-    endpoint = settings.logto_endpoint.rstrip("/")
+    endpoint = settings.logto_fetch_endpoint
     try:
         with httpx.Client(timeout=5.0) as client:
             res = client.get(

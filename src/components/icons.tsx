@@ -195,3 +195,10 @@ export const RotateCcw = (props: IconProps) => (
     <path d="M3 3v5h5" />
   </svg>
 );
+
+export const RotateCw = (props: IconProps) => (
+  <svg viewBox="0 0 24 24" width="1em" height="1em" {...base} {...props}>
+    <path d="M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+    <path d="M21 3v5h-5" />
+  </svg>
+);

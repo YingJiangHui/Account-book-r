@@ -134,6 +134,7 @@ const RecordsItem: FC = memo(() => {
       />
 
       <KeepAccounts
+        mode="edit"
         id={id}
         defaultRecord={record}
         ensure={(next, nextId) => {

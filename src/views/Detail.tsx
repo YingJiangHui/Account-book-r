@@ -142,6 +142,7 @@ const Detail: FC = memo(() => {
       <OpenRecordButton onClick={() => setVisibleAccounts(true)} />
 
       <KeepAccounts
+        mode="create"
         ensure={(record: RecordItem) => {
           createRecord(record);
           setVisibleTip(true);

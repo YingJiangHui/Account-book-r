@@ -7,6 +7,14 @@ import { completeLogtoLoginFromUrl, hasPendingOAuthCallback } from "lib/sync";
 import "./styles/globals.css";
 
 async function bootstrap() {
+  // WebAuthn / OIDC issuer 要求主机名为 localhost，禁止停在 127.0.0.1
+  if (window.location.hostname === "127.0.0.1") {
+    window.location.replace(
+      window.location.href.replace("://127.0.0.1", "://localhost"),
+    );
+    return;
+  }
+
   if (hasPendingOAuthCallback()) {
     try {
       await completeLogtoLoginFromUrl();

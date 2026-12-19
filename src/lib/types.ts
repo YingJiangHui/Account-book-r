@@ -56,6 +56,8 @@ export type RecordItem = {
 
 export const MAX_VOUCHERS_PER_RECORD = 2;
 
+export const VOUCHER_LIMIT_HINT = `最多上传${MAX_VOUCHERS_PER_RECORD}张凭证，重复上传将忽略`;
+
 export function normalizeVoucherIds(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   const ids = raw

@@ -117,6 +117,7 @@ export type LlmExtractItem = {
   amount: string;
   createAt?: string;
   note?: string;
+  shortNote?: string;
   category?: "-" | "+";
   base?: string;
   exploreId?: string;
@@ -131,6 +132,12 @@ export type LlmExtractResponse = {
   rawSummary?: string;
 };
 
+export type LlmTagCatalog = {
+  mainTags: Array<{ id: string; name: string }>;
+  exploreTags: Array<{ id: string; text: string; parent: string }>;
+  incomeTags: Array<{ id: string; text: string }>;
+};
+
 /** POST /api/llm/extract — 截图/口语拆条（需登录） */
 export async function extractBookkeeping(body: {
   mode: LlmExtractMode;
@@ -138,6 +145,7 @@ export async function extractBookkeeping(body: {
   imageBase64?: string;
   imageMime?: string;
   now?: string;
+  tags?: LlmTagCatalog;
 }): Promise<LlmExtractResponse> {
   const res = await apiFetch("/api/llm/extract", {
     method: "POST",

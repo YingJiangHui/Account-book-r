@@ -396,38 +396,36 @@ const CategoryPicker: FC<Props> = ({
         })}
       </div>
 
-      {selectedChips.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5 px-0.5">
-          {selectedChips.map((sub) => (
-            <span
-              key={sub.id}
-              className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/20 bg-primary-soft px-2.5 py-0.5 text-[11px] text-primary-deep"
+      <div className="flex min-h-[22px] flex-wrap gap-1.5 px-0.5">
+        {selectedChips.map((sub) => (
+          <span
+            key={sub.id}
+            className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/20 bg-primary-soft px-2.5 py-0.5 text-[11px] text-primary-deep"
+          >
+            <button
+              type="button"
+              className="min-w-0 truncate bg-transparent p-0 text-inherit"
+              onClick={() => openSubDialog(sub.parent)}
             >
-              <button
-                type="button"
-                className="min-w-0 truncate bg-transparent p-0 text-inherit"
-                onClick={() => openSubDialog(sub.parent)}
-              >
-                {sub.text}
-              </button>
-              <button
-                type="button"
-                aria-label={`清除${sub.text}`}
-                className="shrink-0 bg-transparent p-0 text-inherit"
-                onClick={() =>
-                  onChange(
-                    isOverlayMainTag(sub.parent)
-                      ? { overlayExploreId: "" }
-                      : { exploreId: "" },
-                  )
-                }
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          ))}
-        </div>
-      ) : null}
+              {sub.text}
+            </button>
+            <button
+              type="button"
+              aria-label={`清除${sub.text}`}
+              className="shrink-0 bg-transparent p-0 text-inherit"
+              onClick={() =>
+                onChange(
+                  isOverlayMainTag(sub.parent)
+                    ? { overlayExploreId: "" }
+                    : { exploreId: "" },
+                )
+              }
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </span>
+        ))}
+      </div>
 
       {showHintRow ? (
         <div className="px-0.5 text-[11px] text-muted">

@@ -65,6 +65,7 @@
 
 - `{LOGTO_ENDPOINT}/account/passkey/add?redirect=...`
 - `{LOGTO_ENDPOINT}/account/passkey/manage?redirect=...`
+- 若页面显示「未找到」：先在 Logto Console → Account center **启用 Account API**，并将 `passkey`/`mfa` 设为 Edit，MFA 勾选 WebAuthn
 
 「我的」页在已登录时提供入口；需开启 Account Center。
 
@@ -85,7 +86,7 @@
 
 | 变量 | 侧 | 说明 |
 |------|-----|------|
-| `REACT_APP_LOGTO_ENDPOINT` | Web | IdP |
+| `REACT_APP_LOGTO_ENDPOINT` | Web | IdP；本地须 `http://localhost:3001`（勿用 `127.0.0.1`，WebAuthn 不接受 IP） |
 | `REACT_APP_LOGTO_APP_ID` | Web | client_id |
 | `REACT_APP_LOGTO_REDIRECT_URI` | Web | 默认 `{origin}/` |
 | `REACT_APP_LOGTO_API_RESOURCE` | Web | 默认 `https://api.money.local` |
