@@ -27,6 +27,7 @@ export type {
   BatchRecordsResponse,
   LlmExtractItem,
   LlmExtractResponse,
+  LlmExtractScene,
   LlmTagCatalog,
 } from "./api";
 export { buildSyncPushFromAppData } from "./buildPayload";

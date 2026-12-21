@@ -28,16 +28,25 @@ import {
   createDraftBatchId,
   createDraftClientKey,
   getLlmDrafts,
+  joinDraftNotes,
   normalizeDraftItem,
   removeLlmDraftBatch,
   saveLlmDrafts,
   upsertLlmDraft,
 } from "lib/llmDraft";
-import { putVoucher, unlinkVouchersIfUnreferenced } from "lib/db";
-import { moneyFormat, moneyRound } from "lib/money";
+import { getVoucher, putVoucher, unlinkVouchersIfUnreferenced } from "lib/db";
+import {
+  LlmChatMessage,
+  LlmChatPart,
+  PostedRecordSnapshot,
+  collectChatWorkbenchKeys,
+  getLlmChat,
+  saveLlmChat,
+} from "lib/llmChat";
+import { moneyFormat, moneyRound, moneySum } from "lib/money";
 import { newUlid } from "lib/ulid";
 import { batchCreateRecords, extractBookkeeping, isLoggedIn } from "lib/sync";
-import type { LlmExtractItem } from "lib/sync";
+import type { LlmExtractItem, LlmExtractScene } from "lib/sync";
 import { ExploreTag, IncomeTag, MainTag } from "lib/types";
 
 function blobToBase64(blob: Blob): Promise<string> {
@@ -63,11 +72,145 @@ function mapSuggestedBase(
   return hit?.id || "";
 }
 
+function toPostedSnapshots(items: LlmDraftItem[]): PostedRecordSnapshot[] {
+  return items
+    .filter((item) => item.localRecordId)
+    .map((item) => ({
+      id: String(item.localRecordId),
+      amount: moneyRound(item.amount),
+      note: item.note || "",
+      category: item.category === "+" ? "+" : "-",
+      createAt: item.createAt || "",
+    }));
+}
+
+function serializeChatMessages(messages: AgentChatMessage[]): LlmChatMessage[] {
+  return messages.map((msg) => ({
+    id: msg.id,
+    role: msg.role,
+    parts: msg.parts.flatMap((part): LlmChatPart[] => {
+      if (part.type === "image") {
+        if (!part.voucherId) return [];
+        return [
+          {
+            type: "image",
+            voucherId: String(part.voucherId),
+            alt: part.alt,
+          },
+        ];
+      }
+      if (part.type === "postedRecords") {
+        return [
+          {
+            type: "postedRecords",
+            records: part.records.map((row) => ({
+              ...row,
+              id: String(row.id),
+            })),
+          },
+        ];
+      }
+      return [part];
+    }),
+  }));
+}
+
+async function hydrateChatMessages(
+  stored: LlmChatMessage[],
+  urls: string[],
+): Promise<AgentChatMessage[]> {
+  const next: AgentChatMessage[] = [];
+  for (const msg of stored) {
+    const parts: AgentChatMessage["parts"] = [];
+    for (const part of msg.parts) {
+      if (part.type === "image") {
+        const blob = await getVoucher(part.voucherId);
+        if (!blob) continue;
+        const url = URL.createObjectURL(blob);
+        urls.push(url);
+        parts.push({
+          type: "image",
+          url,
+          voucherId: part.voucherId,
+          alt: part.alt,
+        });
+        continue;
+      }
+      parts.push(part);
+    }
+    next.push({ ...msg, id: msg.id, role: msg.role, parts });
+  }
+  return next;
+}
+
+function replaceWorkbenchPart(
+  messages: AgentChatMessage[],
+  batchId: string,
+  posted: PostedRecordSnapshot[],
+  text: string,
+  keepWorkbench: boolean,
+): AgentChatMessage[] {
+  return messages.map((msg) => {
+    const hit = msg.parts.some(
+      (part) => part.type === "draftWorkbench" && part.workbenchKey === batchId,
+    );
+    if (!hit) return msg;
+    const parts: AgentChatMessage["parts"] = [];
+    msg.parts.forEach((part) => {
+      if (part.type === "text") {
+        parts.push({ type: "text", text });
+        return;
+      }
+      if (part.type === "draftWorkbench" && part.workbenchKey === batchId) {
+        if (posted.length) {
+          parts.push({ type: "postedRecords", records: posted });
+        }
+        if (keepWorkbench) {
+          parts.push(part);
+        }
+        return;
+      }
+      parts.push(part);
+    });
+    return { ...msg, parts };
+  });
+}
+
+function mergeReceiptDrafts(items: LlmDraftItem[]): LlmDraftItem[] {
+  if (items.length <= 1) return items;
+  const amount = moneyRound(moneySum(items.map((item) => item.amount)));
+  const originalNote = joinDraftNotes(
+    items.map((item) => item.originalNote || item.note),
+  );
+  const shortNote = joinDraftNotes(items.map((item) => item.shortNote));
+  const noteSimplified = Boolean(shortNote);
+  const times = items
+    .map((item) => item.createAt)
+    .filter(Boolean)
+    .sort();
+  return [
+    normalizeDraftItem({
+      ...items[0],
+      clientKey: createDraftClientKey(),
+      amount,
+      note: noteSimplified ? shortNote : originalNote,
+      originalNote,
+      shortNote,
+      noteSimplified,
+      createAt: times[0] || items[0].createAt || "",
+      voucherIds: [],
+      localRecordId: undefined,
+      lastError: undefined,
+    }),
+  ];
+}
+
 function extractItemsToDraft(
   items: LlmExtractItem[],
   mainTags: MainTag[],
+  scene?: LlmExtractScene,
 ): LlmDraftItem[] {
-  return items.map((item) => {
+  const drafts = items.map((item) => {
     const suggested = item.suggestedMainTag || "";
     const base = item.base || mapSuggestedBase(suggested, mainTags);
     const note = item.note || "";
@@ -90,6 +233,7 @@ function extractItemsToDraft(
       suggestedMainTag: suggested,
     });
   });
+  return scene === "receipt" ? mergeReceiptDrafts(drafts) : drafts;
 }
 
 function buildTagCatalog(
@@ -137,12 +281,23 @@ const AiBookkeeping: FC = () => {
     Record<string, string>
   >({});
   const restoredRef = useRef(false);
+  const chatReadyRef = useRef(false);
   const objectUrlsRef = useRef<string[]>([]);
   const draftsRef = useRef<LlmDraft[]>([]);
+  const messagesRef = useRef<AgentChatMessage[]>([]);
 
   useEffect(() => {
     draftsRef.current = drafts;
   }, [drafts]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    if (!chatReadyRef.current) return;
+    void saveLlmChat(serializeChatMessages(messages));
+  }, [messages]);
 
   useEffect(() => {
     const urls = objectUrlsRef.current;
@@ -162,37 +317,66 @@ const AiBookkeeping: FC = () => {
     if (!ready || restoredRef.current) return;
     restoredRef.current = true;
     void (async () => {
-      const existing = await getLlmDrafts();
-      if (!existing.length) return;
+      const [storedChat, existing] = await Promise.all([
+        getLlmChat(),
+        getLlmDrafts(),
+      ]);
       draftsRef.current = existing;
       setDrafts(existing);
-      const total = existing.reduce(
-        (sum, batch) => sum + batch.items.length,
-        0,
+      const hydrated = await hydrateChatMessages(
+        storedChat,
+        objectUrlsRef.current,
       );
-      setMessages([
-        {
-          id: newUlid(),
-          role: "system",
-          parts: [
-            {
-              type: "text",
-              text: `有未提交的识别结果，已从本地恢复 ${existing.length} 批、共 ${total} 条`,
-            },
-          ],
-        },
-        ...existing.map((batch) => ({
-          id: newUlid(),
-          role: "assistant" as const,
-          parts: [
-            {
-              type: "text" as const,
-              text: `已恢复 ${batch.items.length} 条草稿，可继续编辑后提交`,
-            },
-            { type: "draftWorkbench" as const, workbenchKey: batch.id },
-          ],
-        })),
-      ]);
+      const chatKeys = new Set(collectChatWorkbenchKeys(hydrated));
+      const missing = existing.filter((batch) => !chatKeys.has(batch.id));
+      let nextMessages = hydrated;
+      if (!hydrated.length && existing.length) {
+        const total = existing.reduce(
+          (sum, batch) => sum + batch.items.length,
+          0,
+        );
+        nextMessages = [
+          {
+            id: newUlid(),
+            role: "system",
+            parts: [
+              {
+                type: "text",
+                text: `有未提交的识别结果，已从本地恢复 ${existing.length} 批、共 ${total} 条`,
+              },
+            ],
+          },
+          ...existing.map((batch) => ({
+            id: newUlid(),
+            role: "assistant" as const,
+            parts: [
+              {
+                type: "text" as const,
+                text: `已恢复 ${batch.items.length} 条草稿，可继续编辑后提交`,
+              },
+              { type: "draftWorkbench" as const, workbenchKey: batch.id },
+            ],
+          })),
+        ];
+      } else if (missing.length) {
+        nextMessages = [
+          ...hydrated,
+          ...missing.map((batch) => ({
+            id: newUlid(),
+            role: "assistant" as const,
+            parts: [
+              {
+                type: "text" as const,
+                text: `已恢复 ${batch.items.length} 条草稿，可继续编辑后提交`,
+              },
+              { type: "draftWorkbench" as const, workbenchKey: batch.id },
+            ],
+          })),
+        ];
+      }
+      messagesRef.current = nextMessages;
+      setMessages(nextMessages);
+      chatReadyRef.current = true;
     })();
   }, [ready]);
 
@@ -208,7 +392,22 @@ const AiBookkeeping: FC = () => {
       imageMime?: string;
       previewUrl?: string;
       voucherBlob?: Blob;
+      voucherId?: string;
     }) => {
+      const userParts: AgentChatMessage["parts"] = [];
+      if (input.mode === "text" && input.text) {
+        userParts.push({ type: "text", text: input.text });
+      }
+      if (input.previewUrl) {
+        userParts.push({
+          type: "image",
+          url: input.previewUrl,
+          voucherId: input.voucherId,
+        });
+      }
+      if (userParts.length) {
+        appendMessages([{ id: newUlid(), role: "user", parts: userParts }]);
+      }
       if (!isLoggedIn()) {
         appendMessages([
           {
@@ -226,15 +425,6 @@ const AiBookkeeping: FC = () => {
       }
       setSending(true);
       try {
-        const userParts: AgentChatMessage["parts"] = [];
-        if (input.mode === "text" && input.text) {
-          userParts.push({ type: "text", text: input.text });
-        }
-        if (input.previewUrl) {
-          userParts.push({ type: "image", url: input.previewUrl });
-        }
-        appendMessages([{ id: newUlid(), role: "user", parts: userParts }]);
-
         const res = await extractBookkeeping({
           mode: input.mode,
           text: input.text,
@@ -243,7 +433,7 @@ const AiBookkeeping: FC = () => {
           now: dayjs().format("YYYY-MM-DDTHH:mm:ss"),
           tags: buildTagCatalog(mainTags, exploreTags, incomeTags),
         });
-        const items = extractItemsToDraft(res.items || [], mainTags);
+        const items = extractItemsToDraft(res.items || [], mainTags, res.scene);
         if (!items.length) {
           appendMessages([
             {
@@ -272,12 +462,10 @@ const AiBookkeeping: FC = () => {
         const saved = await upsertLlmDraft(batch);
         draftsRef.current = saved;
         setDrafts(saved);
-        if (input.mode === "image" && input.voucherBlob) {
-          const voucherId = createVoucherId();
-          await putVoucher(voucherId, input.voucherBlob);
+        if (input.mode === "image" && input.voucherId) {
           setPendingAutoAttach((prev) => ({
             ...prev,
-            [batch.id]: voucherId,
+            [batch.id]: input.voucherId as string,
           }));
         }
         appendMessages([
@@ -329,6 +517,8 @@ const AiBookkeeping: FC = () => {
     async (file: File) => {
       const compressed = await compressImage(file);
       const imageBase64 = await blobToBase64(compressed);
+      const voucherId = createVoucherId();
+      await putVoucher(voucherId, compressed);
       const previewUrl = URL.createObjectURL(compressed);
       objectUrlsRef.current.push(previewUrl);
       await runExtract({
@@ -337,6 +527,7 @@ const AiBookkeeping: FC = () => {
         imageMime: "image/jpeg",
         previewUrl,
         voucherBlob: compressed,
+        voucherId,
       });
     },
     [runExtract],
@@ -402,6 +593,28 @@ const AiBookkeeping: FC = () => {
     [appendMessages],
   );
 
+  const patchSubmittedMessage = useCallback(
+    (
+      batchId: string,
+      posted: PostedRecordSnapshot[],
+      text: string,
+      keepWorkbench: boolean,
+    ) => {
+      setMessages((prev) => {
+        const next = replaceWorkbenchPart(
+          prev,
+          batchId,
+          posted,
+          text,
+          keepWorkbench,
+        );
+        messagesRef.current = next;
+        return next;
+      });
+    },
+    [],
+  );
+
   const onSubmitDraft = useCallback(
     async (batchId: string, items: LlmDraftItem[]) => {
       if (!items.length || submittingId) return;
@@ -457,18 +670,12 @@ const AiBookkeeping: FC = () => {
               draftItems: collectDraftItems(draftsRef.current),
             });
           }
-          appendMessages([
-            {
-              id: newUlid(),
-              role: "assistant",
-              parts: [
-                {
-                  type: "text",
-                  text: `已写入本地 ${withLocal.length} 条账目。未登录，跳过云端同步。`,
-                },
-              ],
-            },
-          ]);
+          patchSubmittedMessage(
+            batchId,
+            toPostedSnapshots(withLocal),
+            `已写入本地 ${withLocal.length} 条账目。未登录，跳过云端同步。`,
+            false,
+          );
           return;
         }
 
@@ -528,18 +735,12 @@ const AiBookkeeping: FC = () => {
               draftItems: collectDraftItems(draftsRef.current),
             });
           }
-          appendMessages([
-            {
-              id: newUlid(),
-              role: "assistant",
-              parts: [
-                {
-                  type: "text",
-                  text: `已提交 ${withLocal.length} 条，本地与云端均成功。`,
-                },
-              ],
-            },
-          ]);
+          patchSubmittedMessage(
+            batchId,
+            toPostedSnapshots(withLocal),
+            `已提交 ${withLocal.length} 条，本地与云端均成功。`,
+            false,
+          );
           return;
         }
 
@@ -565,18 +766,15 @@ const AiBookkeeping: FC = () => {
           });
         }
         setErrorsByClientKey((prev) => ({ ...prev, ...nextErrors }));
-        appendMessages([
-          {
-            id: newUlid(),
-            role: "assistant",
-            parts: [
-              {
-                type: "text",
-                text: `成功 ${okKeys.length} 条，失败 ${failed.length} 条。失败条目仍留在卡片中，可改后重试。`,
-              },
-            ],
-          },
-        ]);
+        const succeeded = withLocal.filter((item) =>
+          okKeys.includes(item.clientKey),
+        );
+        patchSubmittedMessage(
+          batchId,
+          toPostedSnapshots(succeeded),
+          `成功 ${okKeys.length} 条，失败 ${failed.length} 条。失败条目仍留在卡片中，可改后重试。`,
+          true,
+        );
       } catch (error) {
         appendMessages([
           {
@@ -602,6 +800,7 @@ const AiBookkeeping: FC = () => {
       appendMessages,
       createRecord,
       currentLedgerId,
+      patchSubmittedMessage,
       persistDrafts,
       submittingId,
     ],
@@ -658,10 +857,7 @@ const AiBookkeeping: FC = () => {
           </div>
         }
       >
-        <div className="flex h-full min-h-0 flex-col">
-          <div className="border-b border-border px-4 py-2 text-sm font-medium">
-            AI 记账
-          </div>
+        <div className="flex h-full min-h-0 flex-col overflow-hidden">
           <AgentChatShell
             className="min-h-0 flex-1"
             messages={messages}

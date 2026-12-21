@@ -66,6 +66,7 @@ class LlmExtractItem(CamelModel):
 class LlmExtractResponse(CamelModel):
     items: list[LlmExtractItem] = Field(default_factory=list)
     raw_summary: str = ""
+    scene: Literal["receipt", "orders", "text"] = "orders"
 
 
 class BatchRecordIn(CamelModel):

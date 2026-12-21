@@ -1,6 +1,12 @@
-import React, { FC, useEffect, useRef, useState } from "react";
+import React, { FC, useContext, useEffect, useRef, useState } from "react";
+import { NavLink } from "react-router-dom";
+import dayjs from "dayjs";
 import { Button } from "components/ui/button";
 import { ImageIcon, Plus, Sparkles } from "components/icons";
+import ImagePreview from "component/common/ImagePreview";
+import Context from "contexts/context";
+import { moneyFormat } from "lib/money";
+import { PostedRecordSnapshot } from "lib/llmChat";
 import { cn } from "lib/utils";
 import BookkeepingDraftWorkbench, {
   BookkeepingDraftWorkbenchProps,
@@ -8,12 +14,13 @@ import BookkeepingDraftWorkbench, {
 
 export type AgentChatPart =
   | { type: "text"; text: string }
-  | { type: "image"; url: string; alt?: string }
+  | { type: "image"; url: string; voucherId?: string; alt?: string }
   | {
       type: "draftWorkbench";
       /** Workbench 由宿主注入 props，消息只占槽位 */
       workbenchKey: string;
-    };
+    }
+  | { type: "postedRecords"; records: PostedRecordSnapshot[] };
 
 export type AgentChatMessage = {
   id: string;
@@ -33,6 +40,75 @@ export type AgentChatShellProps = {
   emptyHint?: string;
 };
 
+const PostedRecordsCard: FC<{ records: PostedRecordSnapshot[] }> = ({
+  records,
+}) => {
+  const { findRecord, recordLabel } = useContext(Context);
+  return (
+    <div className="w-full overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="border-b border-border px-3 py-2 text-xs text-muted">
+        已入账 {records.length} 条，点击可查看详情
+      </div>
+      <ul>
+        {records.map((snap) => {
+          const live = findRecord(String(snap.id));
+          const record = live || {
+            id: String(snap.id),
+            amount: snap.amount,
+            note: snap.note,
+            category: snap.category,
+            createAt: snap.createAt,
+            base: "",
+            exploreId: "",
+            overlayExploreId: "",
+            incomeTagId: "",
+            ledgerId: "",
+            voucherIds: [],
+          };
+          const body = (
+            <div className="flex items-center justify-between gap-2 px-3 py-2">
+              <div className="min-w-0">
+                <div className="truncate text-sm font-medium">
+                  {live ? recordLabel(record) : snap.note || "未填备注"}
+                </div>
+                <div className="truncate text-xs text-muted">
+                  {record.createAt
+                    ? dayjs(record.createAt).format("MM-DD HH:mm")
+                    : "未填时间"}
+                  {record.note ? ` · ${record.note}` : ""}
+                </div>
+              </div>
+              <div className="shrink-0 text-sm font-semibold">
+                {record.category === "+" ? "+" : "-"}
+                {moneyFormat(record.amount)}
+              </div>
+            </div>
+          );
+          if (!live) {
+            return (
+              <li
+                key={snap.id}
+                className="border-t border-border text-muted first:border-t-0"
+              >
+                {body}
+                <div className="px-3 pb-2 text-xs">记录不存在</div>
+              </li>
+            );
+          }
+          return (
+            <li
+              key={snap.id}
+              className="border-t border-border first:border-t-0"
+            >
+              <NavLink to={`/detail/record/${String(snap.id)}`}>{body}</NavLink>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+};
+
 const AgentChatShell: FC<AgentChatShellProps> = ({
   messages,
   onSendText,
@@ -45,30 +121,96 @@ const AgentChatShell: FC<AgentChatShellProps> = ({
 }) => {
   const [text, setText] = useState("");
   const [listPad, setListPad] = useState(0);
+  const [previewSrc, setPreviewSrc] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const shouldPinRef = useRef(false);
+  const pinningRef = useRef(false);
 
   useEffect(() => {
     const el = listRef.current;
     if (!el) return;
-    const syncPad = () => setListPad(el.clientHeight);
+    const syncPad = () => {
+      if (!messages.length) {
+        setListPad(0);
+        return;
+      }
+      const lastUser = [...messages]
+        .reverse()
+        .find((msg) => msg.role === "user");
+      const targetId = (lastUser || messages[messages.length - 1]).id;
+      const node = el.querySelector(
+        `[data-message-id="${targetId}"]`,
+      ) as HTMLElement | null;
+      if (!node) {
+        setListPad(0);
+        return;
+      }
+      const listRect = el.getBoundingClientRect();
+      const nodeTop =
+        node.getBoundingClientRect().top - listRect.top + el.scrollTop;
+      const spacer = el.querySelector("[data-chat-pad]") as HTMLElement | null;
+      const contentBottom = spacer
+        ? spacer.getBoundingClientRect().top - listRect.top + el.scrollTop
+        : el.scrollHeight;
+      const contentBelow = contentBottom - nodeTop;
+      const nextPad = Math.max(0, Math.round(el.clientHeight - contentBelow));
+      setListPad((prev) => (Math.abs(prev - nextPad) <= 1 ? prev : nextPad));
+    };
+    shouldPinRef.current = true;
     syncPad();
     window.addEventListener("resize", syncPad);
-    return () => window.removeEventListener("resize", syncPad);
-  }, []);
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => syncPad())
+        : null;
+    observer?.observe(el);
+    Array.from(el.children).forEach((child) => {
+      if ((child as HTMLElement).dataset.chatPad) return;
+      observer?.observe(child);
+    });
+    return () => {
+      window.removeEventListener("resize", syncPad);
+      observer?.disconnect();
+    };
+  }, [messages, sending]);
 
   useEffect(() => {
     const el = listRef.current;
-    if (!el || !messages.length) return;
-    const lastUser = [...messages].reverse().find((msg) => msg.role === "user");
-    const targetId = (lastUser || messages[messages.length - 1]).id;
-    const node = el.querySelector(
-      `[data-message-id="${targetId}"]`,
-    ) as HTMLElement | null;
-    if (!node) return;
-    const listRect = el.getBoundingClientRect();
-    const nodeRect = node.getBoundingClientRect();
-    el.scrollTop += nodeRect.top - listRect.top;
+    if (!el) return;
+    const onScroll = () => {
+      if (pinningRef.current) return;
+      shouldPinRef.current = false;
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!shouldPinRef.current) return;
+    const pinAnchor = () => {
+      const el = listRef.current;
+      if (!el || !messages.length) return;
+      const lastUser = [...messages]
+        .reverse()
+        .find((msg) => msg.role === "user");
+      const targetId = (lastUser || messages[messages.length - 1]).id;
+      const node = el.querySelector(
+        `[data-message-id="${targetId}"]`,
+      ) as HTMLElement | null;
+      if (!node) return;
+      const listRect = el.getBoundingClientRect();
+      const nodeRect = node.getBoundingClientRect();
+      pinningRef.current = true;
+      el.scrollTop += nodeRect.top - listRect.top;
+      pinningRef.current = false;
+    };
+    pinAnchor();
+    const frame = window.requestAnimationFrame(() => {
+      if (!shouldPinRef.current) return;
+      pinAnchor();
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [messages, sending, listPad]);
 
   const submitText = async () => {
@@ -110,7 +252,11 @@ const AgentChatShell: FC<AgentChatShellProps> = ({
           >
             <div
               className={cn(
-                msg.parts.some((part) => part.type === "draftWorkbench")
+                msg.parts.some(
+                  (part) =>
+                    part.type === "draftWorkbench" ||
+                    part.type === "postedRecords",
+                )
                   ? "w-full max-w-full space-y-2"
                   : "max-w-[92%] space-y-2",
                 msg.role === "user" ? "items-end" : "items-start",
@@ -136,18 +282,29 @@ const AgentChatShell: FC<AgentChatShellProps> = ({
                 }
                 if (part.type === "image") {
                   return (
-                    <div
+                    <button
                       key={`${msg.id}-i-${idx}`}
+                      type="button"
                       className="overflow-hidden rounded-2xl border border-border bg-card"
+                      onClick={() => setPreviewSrc(part.url)}
                     >
                       <img
                         src={part.url}
                         alt={part.alt || "图片"}
                         className="max-h-56 max-w-full object-contain"
                       />
-                    </div>
+                    </button>
                   );
                 }
+                if (part.type === "postedRecords") {
+                  return (
+                    <PostedRecordsCard
+                      key={`${msg.id}-p-${idx}`}
+                      records={part.records}
+                    />
+                  );
+                }
+                if (part.type !== "draftWorkbench") return null;
                 const wb = workbenches[part.workbenchKey];
                 if (!wb) {
                   return (
@@ -172,15 +329,15 @@ const AgentChatShell: FC<AgentChatShellProps> = ({
         ))}
         {sending ? <div className="text-xs text-muted">正在识别…</div> : null}
         {messages.length ? (
-          <div aria-hidden style={{ height: listPad }} />
+          <div aria-hidden data-chat-pad="" style={{ height: listPad }} />
         ) : null}
       </div>
 
       <div className="border-t border-border bg-card px-3 py-2">
-        <div className="flex items-end gap-2">
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border text-muted hover:bg-primary-soft"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border text-muted hover:bg-primary-soft"
             disabled={sending}
             onClick={() => fileRef.current?.click()}
             aria-label="上传截图"
@@ -188,7 +345,7 @@ const AgentChatShell: FC<AgentChatShellProps> = ({
             <ImageIcon className="h-4 w-4" />
           </button>
           <textarea
-            className="max-h-28 min-h-[2.5rem] flex-1 resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-[var(--theme-color,#9a7b1a)]"
+            className="h-10 max-h-28 min-h-10 flex-1 resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm leading-5 outline-none focus:ring-1 focus:ring-[var(--theme-color,#9a7b1a)]"
             rows={1}
             value={text}
             disabled={sending}
@@ -204,7 +361,8 @@ const AgentChatShell: FC<AgentChatShellProps> = ({
           <Button
             type="button"
             size="sm"
-            className="mb-1"
+            className="h-10 min-h-10"
+            style={{ height: 40 }}
             disabled={sending || !text.trim()}
             onClick={() => void submitText()}
           >
@@ -224,6 +382,13 @@ const AgentChatShell: FC<AgentChatShellProps> = ({
           }}
         />
       </div>
+      {previewSrc ? (
+        <ImagePreview
+          src={previewSrc}
+          alt="图片预览"
+          onClose={() => setPreviewSrc(null)}
+        />
+      ) : null}
     </div>
   );
 };

@@ -1,7 +1,7 @@
-import styled from 'styled-components';
-import React, {FC, memo} from 'react';
-import Header from 'component/common/Header'
-import Nav from 'component/common/Nav'
+import styled from "styled-components";
+import React, { FC, memo } from "react";
+import Header from "component/common/Header";
+import Nav from "component/common/Nav";
 
 const Wrapper = styled.div`
   height: 100%;
@@ -10,9 +10,10 @@ const Wrapper = styled.div`
 `;
 const Main = styled.main`
   flex-grow: 1;
+  min-height: 0;
   overflow: auto;
 `;
-const Layout: FC<{children?: React.ReactNode}> = memo((props) => {
+const Layout: FC<{ children?: React.ReactNode }> = memo((props) => {
   return (
     <Wrapper>
       <Header showBackBtn={true} />
@@ -22,4 +23,4 @@ const Layout: FC<{children?: React.ReactNode}> = memo((props) => {
   );
 });
 
-export default Layout
+export default Layout;

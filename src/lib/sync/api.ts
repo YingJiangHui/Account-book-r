@@ -127,9 +127,12 @@ export type LlmExtractItem = {
   confidence?: number | null;
 };
 
+export type LlmExtractScene = "receipt" | "orders" | "text";
+
 export type LlmExtractResponse = {
   items: LlmExtractItem[];
   rawSummary?: string;
+  scene?: LlmExtractScene;
 };
 
 export type LlmTagCatalog = {

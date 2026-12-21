@@ -17,21 +17,26 @@ from app.schemas.llm import (
 
 OVERLAY_MAIN_IDS = {"探索", "其他"}
 
-EXTRACT_SYSTEM = """你是记账助手。从用户提供的电商购买截图或口语描述中，拆成多条独立账目。
+EXTRACT_SYSTEM = """你是记账助手。根据图片或口语判断场景，再输出记账条目。
+场景 scene：
+- receipt：超市/便利店/外卖纸质或电子收银小票、结账单。整张票只输出 1 条，不要按商品拆开。
+- orders：电商订单列表、购买记录、多笔独立订单截图。按订单拆成多条。
+- text：口语记账。按独立消费拆条。
+
 规则：
-1. 必须拆成原子条目（一个商品/一笔消费一条），不要合并。
-2. 金额取实付（优先实付款；不要用划线价/券前价）；运费单独成条若可识别。
+1. receipt 金额用实付或合计（应收、聚合支付、订单实付金额），不要用商品行单价相加代替合计，也不要输出商品明细条。
+2. orders / text 必须拆成原子条目；金额取实付（优先实付款；不要用划线价/券前价）；运费单独成条若可识别。
 3. category 默认 "-" 支出；明确收入才用 "+"。
-4. createAt 用 ISO 本地时间字符串（如 2026-12-12T18:16:00）；相对时间结合用户给出的「当前时间」换算；不确定则留空字符串。
-5. note 用截图或口语里的完整解析内容（商品全称、规格、年份等尽量保留）。
-6. shortNote 用简洁品名或消费说明，如「大米」「厨房纸」「营养土」「镊子」；不要带年份、产地、规格、数量。
+4. createAt 用 ISO 本地时间字符串（如 2026-12-12T18:16:00）；相对时间结合用户给出的「当前时间」换算；不确定则留空字符串。receipt 用小票上的日期时间。
+5. note：receipt 写店名和商品摘要；orders / text 用完整解析内容（商品全称、规格、年份等尽量保留）。
+6. shortNote：receipt 用店名或「超市购物」；其余用简洁品名或消费说明，如「大米」「厨房纸」；不要带年份、产地、规格、数量。
 7. 标签只能使用用户词表中的 id：
    - 支出：base 填主标签 id；exploreId 填该主标签下的子标签 id；探索/其他可叠加时 overlayExploreId 填对应子标签 id。
    - 收入：incomeTagId 填收入标签 id。
    - 吃不准就留空字符串，禁止编造 id。
-8. suggestedMainTag 可填主标签名称作兜底；不确定留空。
+8. suggestedMainTag 可填主标签名称作兜底；不确定留空。超市购物多为「食」。
 9. 只输出 JSON 对象，不要 markdown，格式：
-{"items":[{"amount":"12.00","createAt":"...","note":"...","shortNote":"...","category":"-","base":"","exploreId":"","overlayExploreId":"","incomeTagId":"","suggestedMainTag":"","confidence":0.8}],"rawSummary":"一句话摘要"}
+{"scene":"receipt","items":[{"amount":"12.00","createAt":"...","note":"...","shortNote":"...","category":"-","base":"","exploreId":"","overlayExploreId":"","incomeTagId":"","suggestedMainTag":"","confidence":0.8}],"rawSummary":"一句话摘要"}
 """
 
 
@@ -243,9 +248,17 @@ class LlmService:
                 }
             )
             items.append(_sanitize_item(item, body.tags))
+        scene_raw = str(parsed.get("scene") or "").strip().lower()
+        if body.mode == "text":
+            scene = "text"
+        elif scene_raw in {"receipt", "orders", "text"}:
+            scene = scene_raw
+        else:
+            scene = "orders"
         return LlmExtractResponse(
             items=items,
             raw_summary=str(parsed.get("rawSummary") or parsed.get("raw_summary") or ""),
+            scene=scene,
         )
 
     def _user_prompt_text(self, body: LlmExtractRequest, catalog_text: str) -> str:
@@ -263,5 +276,5 @@ class LlmService:
         return (
             f"当前时间：{now or '未知'}\n"
             f"{catalog_text}\n"
-            f"请从这张电商/支付截图中拆出记账条目。{hint}"
+            f"请判断这是收银小票还是订单/购买记录截图，再按对应规则输出。{hint}"
         )

@@ -1,6 +1,7 @@
 import React, { FC, useEffect, useRef, useState } from "react";
 import { ImageIcon, Plus } from "components/icons";
 import FloatRemoveButton from "component/common/FloatRemoveButton";
+import ImagePreview from "component/common/ImagePreview";
 import { compressImage, createVoucherId } from "lib/compressImage";
 import { getVoucher, putVoucher, unlinkVouchersIfUnreferenced } from "lib/db";
 import { MAX_VOUCHERS_PER_RECORD, VOUCHER_LIMIT_HINT } from "lib/types";
@@ -177,17 +178,11 @@ const VoucherPicker: FC<Props> = ({
         onChange={(e) => void onPick(e.target.files)}
       />
       {previewId && previews[previewId] ? (
-        <button
-          type="button"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-          onClick={() => setPreviewId(null)}
-        >
-          <img
-            src={previews[previewId]}
-            alt="凭证预览"
-            className="max-h-full max-w-full rounded-lg object-contain"
-          />
-        </button>
+        <ImagePreview
+          src={previews[previewId]}
+          alt="凭证预览"
+          onClose={() => setPreviewId(null)}
+        />
       ) : null}
     </div>
   );

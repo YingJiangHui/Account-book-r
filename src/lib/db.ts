@@ -503,6 +503,8 @@ export async function unlinkVouchersIfUnreferenced(
     normalizeVoucherIds(ids).forEach((id) => refs.add(id));
   });
   collectDraftVoucherIds(draftItems || []).forEach((id) => refs.add(id));
+  const { getLlmChat, collectChatVoucherIds } = await import("./llmChat");
+  collectChatVoucherIds(await getLlmChat()).forEach((id) => refs.add(id));
   (overrides?.extraKeepIds || []).forEach((id) => {
     if (id) refs.add(id);
   });
@@ -517,8 +519,14 @@ export async function collectAllReferencedVoucherIds(): Promise<string[]> {
   const { getLlmDrafts, collectAllDraftVoucherIds } =
     await import("./llmDraft");
   const drafts = await getLlmDrafts();
+  const { getLlmChat, collectChatVoucherIds } = await import("./llmChat");
+  const chat = await getLlmChat();
   return Array.from(
-    new Set([...collectVoucherIds(data), ...collectAllDraftVoucherIds(drafts)]),
+    new Set([
+      ...collectVoucherIds(data),
+      ...collectAllDraftVoucherIds(drafts),
+      ...collectChatVoucherIds(chat),
+    ]),
   );
 }
 
