@@ -50,6 +50,7 @@ import {
   beginLogtoLogin,
   buildSyncPushFromAppData,
   fetchMe,
+  ensureAccessToken,
   isLoggedIn,
   isLogtoConfigured,
   logout,
@@ -150,12 +151,23 @@ const Mine = () => {
   };
 
   useEffect(() => {
-    if (!loggedIn) {
-      setMeEmail(null);
-      return;
-    }
     let cancelled = false;
     (async () => {
+      if (!isLoggedIn()) {
+        if (!cancelled) {
+          setLoggedIn(false);
+          setMeEmail(null);
+        }
+        return;
+      }
+      const token = await ensureAccessToken();
+      if (cancelled) return;
+      if (!token) {
+        setLoggedIn(false);
+        setMeEmail(null);
+        return;
+      }
+      setLoggedIn(true);
       try {
         const me = (await fetchMe()) as { email?: string | null };
         if (!cancelled) setMeEmail(me?.email || null);

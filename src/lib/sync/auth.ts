@@ -39,12 +39,72 @@ function looksLikeJwt(token: string): boolean {
   return token.split(".").length >= 3;
 }
 
-export function isLoggedIn(): boolean {
+const TOKEN_SKEW_MS = 30_000;
+let refreshInflight: Promise<string | null> | null = null;
+
+function accessTokenFresh(): boolean {
   const token = getAccessToken();
   if (!token || !looksLikeJwt(token)) return false;
   const expiresAt = Number(window.localStorage.getItem(EXPIRES_KEY) || "0");
-  if (expiresAt && Date.now() > expiresAt) return false;
+  if (expiresAt && Date.now() > expiresAt - TOKEN_SKEW_MS) return false;
   return true;
+}
+
+export function isLoggedIn(): boolean {
+  if (accessTokenFresh()) return true;
+  return Boolean(window.localStorage.getItem(REFRESH_KEY));
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = window.localStorage.getItem(REFRESH_KEY);
+  if (!refreshToken || !isLogtoConfigured()) return null;
+  const cfg = getLogtoConfig();
+  const body = new URLSearchParams({
+    grant_type: "refresh_token",
+    client_id: cfg.appId,
+    refresh_token: refreshToken,
+    resource: cfg.apiAudience,
+  });
+  const res = await fetch(`${cfg.endpoint}/oidc/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  if (!res.ok) {
+    clearTokens();
+    return null;
+  }
+  const json = (await res.json()) as {
+    access_token: string;
+    refresh_token?: string;
+    id_token?: string;
+    expires_in?: number;
+  };
+  if (!json.access_token || json.access_token.split(".").length < 3) {
+    clearTokens();
+    return null;
+  }
+  saveTokens({
+    accessToken: json.access_token,
+    refreshToken: json.refresh_token,
+    idToken: json.id_token,
+    expiresAt: json.expires_in
+      ? Date.now() + json.expires_in * 1000
+      : undefined,
+  });
+  return json.access_token;
+}
+
+/** 临近过期时用 refresh_token 续期；失败则清会话。 */
+export async function ensureAccessToken(): Promise<string | null> {
+  if (accessTokenFresh()) return getAccessToken();
+  if (!window.localStorage.getItem(REFRESH_KEY)) return null;
+  if (!refreshInflight) {
+    refreshInflight = refreshAccessToken().finally(() => {
+      refreshInflight = null;
+    });
+  }
+  return refreshInflight;
 }
 
 export function saveTokens(tokens: StoredTokens): void {
@@ -209,8 +269,7 @@ export function logout(): void {
   }
   const cfg = getLogtoConfig();
   const postLogout =
-    process.env.REACT_APP_LOGTO_POST_LOGOUT_URI ||
-    `${window.location.origin}/`;
+    process.env.REACT_APP_LOGTO_POST_LOGOUT_URI || `${window.location.origin}/`;
   const params = new URLSearchParams({
     client_id: cfg.appId,
     post_logout_redirect_uri: postLogout,

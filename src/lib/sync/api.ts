@@ -1,4 +1,4 @@
-import { getAccessToken, isLoggedIn } from "./auth";
+import { ensureAccessToken, isLoggedIn } from "./auth";
 import { getLogtoConfig } from "./config";
 
 export type SyncPushBody = {
@@ -30,14 +30,19 @@ export type SyncPullResponse = {
   vouchers?: SyncPullEntity[];
 };
 
+async function requireAccessToken(): Promise<string> {
+  const token = await ensureAccessToken();
+  if (!token) {
+    throw new Error("未登录，跳过云同步");
+  }
+  return token;
+}
+
 async function apiFetch(
   path: string,
   init: RequestInit = {},
 ): Promise<Response> {
-  if (!isLoggedIn()) {
-    throw new Error("未登录，跳过云同步");
-  }
-  const token = getAccessToken();
+  const token = await requireAccessToken();
   const { apiBaseUrl } = getLogtoConfig();
   const headers = new Headers(init.headers || {});
   headers.set("Authorization", `Bearer ${token}`);
@@ -95,7 +100,7 @@ export async function requestVoucherUpload(opts?: {
 }): Promise<unknown> {
   if (!isLoggedIn()) return null;
   const { apiBaseUrl } = getLogtoConfig();
-  const token = getAccessToken();
+  const token = await requireAccessToken();
   const form = new FormData();
   form.set("presign", String(opts?.presign ?? true));
   form.set("content_type", opts?.contentType || "image/jpeg");

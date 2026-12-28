@@ -2,6 +2,7 @@ export {
   beginLogtoLogin,
   clearTokens,
   completeLogtoLoginFromUrl,
+  ensureAccessToken,
   getAccessToken,
   hasPendingOAuthCallback,
   isLoggedIn,

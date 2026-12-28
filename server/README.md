@@ -24,7 +24,7 @@ docker compose up --build
 - API: http://localhost:8000  
 - Health: http://localhost:8000/health  
 - OpenAPI: http://localhost:8000/docs  
-- MinIO console: http://localhost:9001 (`minioadmin` / `minioadmin`)
+- MinIO console: http://localhost:9011 (`minioadmin` / `minioadmin`)
 
 Migrations run automatically on API container start (`alembic upgrade head`).
 
@@ -44,7 +44,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# set DATABASE_URL to localhost, MINIO_ENDPOINT to http://localhost:9000
+# set DATABASE_URL to localhost, MINIO_ENDPOINT to http://localhost:9010
 ```
 
 3. Migrate & run:

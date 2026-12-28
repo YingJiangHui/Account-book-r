@@ -4,6 +4,8 @@
 
 🌐 在线访问：[https://money.makkapakka.cn](https://money.makkapakka.cn)
 
+生产构建须注入 `REACT_APP_LOGTO_*` 与 `REACT_APP_API_BASE_URL`，模板见 `.env.production.example`。
+
 ## 功能简介
 
 - **本地离线记账**：记录保存在本机（IndexedDB），无账号登录，断网也能记一笔

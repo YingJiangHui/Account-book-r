@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |----|------|
 | 文档版本 | v1.0 |
-| 状态 | Logto SPA（Authorization Code + PKCE）；FastAPI 直验 Logto access token |
+| 状态 | Logto SPA（Authorization Code + PKCE）；Go API 直验 Logto access token |
 | 最后更新 | 2026-12-18 |
 | 适用范围 | CRA 前端 `src/lib/sync/*`、`src/views/Mine.tsx`；`server/` FastAPI |
 | 关联代码 | `src/lib/sync/auth.ts`、`src/lib/sync/config.ts`、`server/app/services/auth.py` |
@@ -35,12 +35,13 @@
 4. `localStorage`：
    - `ab.sync.accessToken` / `ab.sync.refreshToken` / `ab.sync.expiresAt`
    - `ab.sync.idToken`（联邦退出用）
+5. 临近过期时 `ensureAccessToken()` 用 `refresh_token` 续期；失败则清会话
 
 ---
 
 ## 3. 鉴权（server）
 
-- `server/app/services/auth.py`：JWKS 验签；audience = `LOGTO_AUDIENCE`
+- Go API `internal/auth`：JWKS 验签；audience = `LOGTO_AUDIENCE`
 - 按 `logto_sub` / email upsert `users`
 - Webhook：`POST /api/webhooks/logto`
 
@@ -78,7 +79,7 @@
 | 业务 Bearer | Logto AT | 本库 Nest JWT |
 | Redis 会话白名单 | 无 | 有 |
 | 退出作废未到期 JWT | 否（仅清本地 + SSO） | 是（删 Redis） |
-| Token 自动 refresh | 当前弱 / 待补 | 本库 `POST /auth/refresh` |
+| Token 自动 refresh | 前端 `refresh_token` 续 Logto AT | 本库 `POST /auth/refresh` |
 
 ---
 
@@ -90,7 +91,7 @@
 | `REACT_APP_LOGTO_APP_ID` | Web | client_id |
 | `REACT_APP_LOGTO_REDIRECT_URI` | Web | 默认 `{origin}/` |
 | `REACT_APP_LOGTO_API_RESOURCE` | Web | 默认 `https://api.money.local` |
-| `REACT_APP_LOGTO_POST_LOGOUT_URI` | Web | 默认 `{origin}/` |
+| `REACT_APP_LOGTO_POST_LOGOUT_URI` | Web | 生产须与 Console 一致：`https://money.makkapakka.cn` |
 | `REACT_APP_API_BASE_URL` | Web | sync API |
 | `LOGTO_ENDPOINT` / `LOGTO_ISSUER` / `LOGTO_AUDIENCE` / `LOGTO_JWKS_URL` | server | 验签 |
 
