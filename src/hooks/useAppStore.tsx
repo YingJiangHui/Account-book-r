@@ -100,7 +100,7 @@ export type AppStore = {
 };
 
 const useAppStore = (): AppStore => {
-  const [ready, setReady] = useState(true);
+  const [ready] = useState(true);
   const [tick, setTick] = useState(0);
   const data = getData();
   const [exploreTags, setExploreTags] = useState<ExploreTag[]>(() =>
