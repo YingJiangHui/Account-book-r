@@ -5,7 +5,8 @@ import "yet-another-react-lightbox/dist/styles.css";
 import { Plus } from "components/icons";
 import FloatRemoveButton from "component/common/FloatRemoveButton";
 import { compressImage, createVoucherId } from "lib/compressImage";
-import { getVoucher, putVoucher, unlinkVouchersIfUnreferenced } from "lib/db";
+import { putVoucher, unlinkVouchersIfUnreferenced } from "lib/db";
+import { ensureVoucherBlob, uploadVoucherIfLoggedIn } from "lib/vouchers";
 import { MAX_VOUCHERS_PER_RECORD, VOUCHER_LIMIT_HINT } from "lib/types";
 import { cn } from "lib/utils";
 
@@ -38,7 +39,7 @@ const useVoucherPreviews = (ids: string[]) => {
     const load = async () => {
       const next: Record<string, string> = {};
       for (const id of ids) {
-        const blob = await getVoucher(id);
+        const blob = await ensureVoucherBlob(id);
         if (!blob || cancelled) continue;
         const url = URL.createObjectURL(blob);
         urls.push(url);
@@ -152,6 +153,7 @@ const VoucherShelf: FC<Props> = ({
         const blob = await compressImage(file);
         const id = createVoucherId();
         await putVoucher(id, blob);
+        await uploadVoucherIfLoggedIn(id, blob);
         nextIds.push(id);
       }
       onChange(nextIds);

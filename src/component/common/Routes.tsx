@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Redirect, Route, Switch, withRouter } from "react-router-dom";
 import routeData from "route/route";
 import NotFound from "views/NotFound";
@@ -6,6 +6,7 @@ import "style/animation.scss";
 import Context from "contexts/context";
 import useAppStore from "hooks/useAppStore";
 import KeepAliveTabs, { AliveTab } from "component/common/KeepAliveTabs";
+import { runAutoPull } from "lib/sync";
 
 const TAB_PATHS = new Set(["/detail", "/statistics", "/ai", "/mine"]);
 
@@ -23,6 +24,23 @@ const Routes = () => {
   const stackRoutes = routeData.filter(
     (item) => item.path && !TAB_PATHS.has(item.path),
   );
+
+  useEffect(() => {
+    const pull = () => {
+      void runAutoPull().catch((error) => {
+        console.error(error);
+        throw error;
+      });
+    };
+    pull();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") pull();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   return (
     <Context.Provider value={store}>

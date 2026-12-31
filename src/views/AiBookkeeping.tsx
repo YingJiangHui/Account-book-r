@@ -34,7 +34,8 @@ import {
   saveLlmDrafts,
   upsertLlmDraft,
 } from "lib/llmDraft";
-import { getVoucher, putVoucher, unlinkVouchersIfUnreferenced } from "lib/db";
+import { putVoucher, unlinkVouchersIfUnreferenced } from "lib/db";
+import { ensureVoucherBlob, uploadVoucherIfLoggedIn } from "lib/vouchers";
 import {
   LlmChatMessage,
   LlmChatPart,
@@ -124,7 +125,7 @@ async function hydrateChatMessages(
     const parts: AgentChatMessage["parts"] = [];
     for (const part of msg.parts) {
       if (part.type === "image") {
-        const blob = await getVoucher(part.voucherId);
+        const blob = await ensureVoucherBlob(part.voucherId);
         if (!blob) continue;
         const url = URL.createObjectURL(blob);
         urls.push(url);
@@ -534,6 +535,7 @@ const AiBookkeeping: FC = () => {
       const imageBase64 = await blobToBase64(compressed);
       const voucherId = createVoucherId();
       await putVoucher(voucherId, compressed);
+      await uploadVoucherIfLoggedIn(voucherId, compressed);
       const previewUrl = URL.createObjectURL(compressed);
       objectUrlsRef.current.push(previewUrl);
       await runExtract({

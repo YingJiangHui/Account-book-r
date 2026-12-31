@@ -10,6 +10,7 @@ import {
   validateImport,
 } from "lib/db";
 import { AppData } from "lib/types";
+import { createEmptySyncState, saveSyncState } from "lib/sync/localState";
 
 export type BackupPayload = {
   data: AppData;
@@ -40,9 +41,7 @@ export async function parseBackupFile(file: File): Promise<BackupPayload> {
 
   const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const dataEntry =
-    zip.file("data.json") ||
-    zip.file(/data\.json$/i)[0] ||
-    null;
+    zip.file("data.json") || zip.file(/data\.json$/i)[0] || null;
   if (!dataEntry) {
     throw new Error("压缩包缺少 data.json");
   }
@@ -60,10 +59,7 @@ export async function parseBackupFile(file: File): Promise<BackupPayload> {
     const id = base.replace(/\.(jpe?g|png|webp|gif)$/i, "");
     if (!id) continue;
     const blob = await zip.files[path].async("blob");
-    vouchers.set(
-      id,
-      new Blob([blob], { type: blob.type || "image/jpeg" }),
-    );
+    vouchers.set(id, new Blob([blob], { type: blob.type || "image/jpeg" }));
   }
   return { data, vouchers };
 }
@@ -75,6 +71,7 @@ export async function applyBackup(payload: BackupPayload): Promise<AppData> {
   }
   await replaceAllData(payload.data);
   await pruneOrphanVouchers(collectVoucherIds(payload.data));
+  await saveSyncState(createEmptySyncState());
   return payload.data;
 }
 

@@ -3,7 +3,11 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { initDb } from "lib/db";
 import { applyThemeKey } from "lib/themeTokens";
-import { completeLogtoLoginFromUrl, hasPendingOAuthCallback } from "lib/sync";
+import {
+  completeLogtoLoginFromUrl,
+  hasPendingOAuthCallback,
+  initSyncState,
+} from "lib/sync";
 import * as serviceWorker from "./serviceWorker";
 import "./styles/globals.css";
 
@@ -28,6 +32,7 @@ async function bootstrap() {
   }
 
   const data = await initDb();
+  await initSyncState();
   const ledger =
     data.ledgers.find((l) => l.id === data.meta.currentLedgerId) ||
     data.ledgers[0];
