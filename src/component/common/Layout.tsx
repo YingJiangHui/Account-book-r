@@ -13,6 +13,11 @@ const Main = styled.main`
   min-height: 0;
   overflow: auto;
 `;
+
+/**
+ * 主滚动发生在 main。底部 Tab 由 KeepAliveTabs 保活不卸载，
+ * 因此切到其他 Tab 再回来时 scrollTop 会自然保留。
+ */
 const Layout: FC<{ children?: React.ReactNode }> = memo((props) => {
   return (
     <Wrapper>

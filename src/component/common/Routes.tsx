@@ -1,31 +1,57 @@
-import React from 'react';
-import {Redirect, Route, Switch, withRouter} from 'react-router-dom';
-import routeData from 'route/route';
-import NotFound from 'views/NotFound';
-import 'style/animation.scss';
-import Context from 'contexts/context';
-import useAppStore from 'hooks/useAppStore';
+import React from "react";
+import { Redirect, Route, Switch, withRouter } from "react-router-dom";
+import routeData from "route/route";
+import NotFound from "views/NotFound";
+import "style/animation.scss";
+import Context from "contexts/context";
+import useAppStore from "hooks/useAppStore";
+import KeepAliveTabs, { AliveTab } from "component/common/KeepAliveTabs";
 
-interface IRouterItem {
-  component?: React.ComponentType;
-  path?: string;
-  exact?: boolean;
-}
+const TAB_PATHS = new Set(["/detail", "/statistics", "/ai", "/mine"]);
 
 const Routes = () => {
   const store = useAppStore();
 
+  const tabRoutes: AliveTab[] = routeData
+    .filter((item) => item.path && TAB_PATHS.has(item.path) && item.component)
+    .map((item) => ({
+      path: item.path as string,
+      exact: item.exact,
+      component: item.component as React.ComponentType,
+    }));
+
+  const stackRoutes = routeData.filter(
+    (item) => item.path && !TAB_PATHS.has(item.path),
+  );
+
   return (
     <Context.Provider value={store}>
-      <Switch>
-        {routeData.map(({path, component, exact}: IRouterItem) => (
-          <Route key={path} path={path} component={component} exact={exact} />
-        ))}
-        <Route exact path="/">
-          <Redirect to="/detail" />
-        </Route>
-        <Route path={'*'} component={NotFound} />
-      </Switch>
+      <div style={{ height: "100%" }}>
+        <KeepAliveTabs tabs={tabRoutes} />
+        <Switch>
+          {stackRoutes.map(({ path, component, exact }) => (
+            <Route key={path} path={path} component={component} exact={exact} />
+          ))}
+          <Route exact path="/">
+            <Redirect to="/detail" />
+          </Route>
+          <Route
+            path="*"
+            render={({ location }) => {
+              const isTab = tabRoutes.some(
+                (tab) =>
+                  location.pathname === tab.path ||
+                  (tab.exact === false &&
+                    location.pathname.startsWith(tab.path)),
+              );
+              if (isTab || TAB_PATHS.has(location.pathname)) {
+                return null;
+              }
+              return <NotFound />;
+            }}
+          />
+        </Switch>
+      </div>
     </Context.Provider>
   );
 };
