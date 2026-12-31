@@ -408,6 +408,21 @@ const AiBookkeeping: FC = () => {
       if (userParts.length) {
         appendMessages([{ id: newUlid(), role: "user", parts: userParts }]);
       }
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        appendMessages([
+          {
+            id: newUlid(),
+            role: "assistant",
+            parts: [
+              {
+                type: "text",
+                text: "当前离线：AI 识别需要网络。明细页右下角加号仍可离线手记一笔。",
+              },
+            ],
+          },
+        ]);
+        return;
+      }
       if (!isLoggedIn()) {
         appendMessages([
           {

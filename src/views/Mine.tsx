@@ -181,6 +181,10 @@ const Mine = () => {
   }, [loggedIn]);
 
   const onLogin = async () => {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setSyncHint("当前离线，无法登录；本地账本仍可继续使用");
+      return;
+    }
     setLoginBusy(true);
     setSyncHint("");
     try {
@@ -205,6 +209,10 @@ const Mine = () => {
       setSyncHint("请先登录后再同步");
       return;
     }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setSyncHint("当前离线：本地账目仍可用，联网后再同步到云端");
+      return;
+    }
     setSyncHint("同步中…");
     try {
       const data = getData();
@@ -216,7 +224,15 @@ const Mine = () => {
       }
       setSyncHint("同步完成");
     } catch (error) {
-      setSyncHint(error instanceof Error ? error.message : "同步失败");
+      const offline =
+        typeof navigator !== "undefined" && navigator.onLine === false;
+      setSyncHint(
+        offline
+          ? "当前离线：同步已跳过，本地修改保留在本机"
+          : error instanceof Error
+            ? error.message
+            : "同步失败",
+      );
     }
   };
 
@@ -256,7 +272,8 @@ const Mine = () => {
             <h2 className="mb-1 text-base font-semibold">云同步</h2>
             <p className="mb-3 text-xs text-muted">
               未登录时仅使用本机
-              IndexedDB；登录后可与个人云端同步（本版不含共享账本）。
+              IndexedDB；登录后可与个人云端同步（本版不含共享账本）。本地记账、改账、删账离线可用；云同步、登录与
+              AI 记账需要网络。
             </p>
             {loggedIn ? (
               <div className="space-y-2">

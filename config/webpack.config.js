@@ -617,8 +617,10 @@ module.exports = function(webpackEnv) {
       isEnvProduction &&
         new WorkboxWebpackPlugin.GenerateSW({
           clientsClaim: true,
+          skipWaiting: false,
           exclude: [/\.map$/, /asset-manifest\.json$/],
-          importWorkboxFrom: 'cdn',
+          // 本地打包 workbox，避免离线时依赖 Google CDN
+          importWorkboxFrom: 'local',
           navigateFallback: paths.publicUrlOrPath + 'index.html',
           navigateFallbackBlacklist: [
             // Exclude URLs starting with /_, as they're likely an API call
@@ -628,6 +630,17 @@ module.exports = function(webpackEnv) {
             // URLs containing a "?" character won't be blacklisted as they're likely
             // a route with query params (e.g. auth callbacks).
             new RegExp('/[^/?]+\\.[^/]+$'),
+          ],
+          // API / 鉴权走网络；失败不缓存，本地数据仍由 IndexedDB 提供
+          runtimeCaching: [
+            {
+              urlPattern: /^https:\/\/api\.money\.makkapakka\.cn\//,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /^https:\/\/auth\.makkapakka\.cn\//,
+              handler: 'NetworkOnly',
+            },
           ],
         }),
       // TypeScript type checking

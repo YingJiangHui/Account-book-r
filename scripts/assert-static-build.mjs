@@ -39,6 +39,27 @@ if (!files.some((file) => file.endsWith("index.html"))) {
   fail("静态产物缺少 build/index.html");
 }
 
+if (!files.some((file) => file.endsWith("service-worker.js"))) {
+  fail("静态产物缺少 build/service-worker.js（PWA）");
+}
+
+if (!files.some((file) => /manifest\.json$/.test(file))) {
+  fail("静态产物缺少 build/manifest.json（PWA）");
+}
+
+const mainBundle = files
+  .filter(
+    (file) =>
+      /main\.[^/]+\.js$/.test(file) || /main\.[^/]+\.chunk\.js$/.test(file),
+  )
+  .map((file) => readFileSync(file, "utf8"))
+  .join("\n");
+if (
+  !/service-worker\.js|serviceWorker\.register|registerValidSW/.test(mainBundle)
+) {
+  fail("主包未包含 Service Worker 注册逻辑");
+}
+
 const haystack = files
   .filter((file) => /\.(html|js|txt|json)$/.test(file))
   .map((file) => readFileSync(file, "utf8"))

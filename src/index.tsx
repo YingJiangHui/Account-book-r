@@ -4,6 +4,7 @@ import App from "./App";
 import { initDb } from "lib/db";
 import { applyThemeKey } from "lib/themeTokens";
 import { completeLogtoLoginFromUrl, hasPendingOAuthCallback } from "lib/sync";
+import * as serviceWorker from "./serviceWorker";
 import "./styles/globals.css";
 
 async function bootstrap() {
@@ -39,6 +40,17 @@ async function bootstrap() {
   if (!rootEl) return;
   const root = createRoot(rootEl);
   root.render(<App />);
+
+  // 生产构建由 workbox GenerateSW 产出 service-worker.js；注册后缓存 app shell，
+  // 配合 IndexedDB 本地账目，首次加载后即可离线打开与记账。
+  serviceWorker.register({
+    onSuccess: () => {
+      console.log("账簿已缓存，断网后仍可打开本地账目。");
+    },
+    onUpdate: () => {
+      console.log("发现新版本，关闭全部标签页后将自动更新。");
+    },
+  });
 }
 
 void bootstrap();
