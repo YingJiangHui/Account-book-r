@@ -21,6 +21,7 @@ import {
 } from "components/ui/alert-dialog";
 import { compressImage, createVoucherId } from "lib/compressImage";
 import { putVoucher, unlinkVouchersIfUnreferenced } from "lib/db";
+import { uploadVoucherIfLoggedIn } from "lib/vouchers";
 import { moneyAdd, moneyFormat, moneyRound, moneySum } from "lib/money";
 import {
   DRAFT_HISTORY_LIMIT,
@@ -330,6 +331,7 @@ const BookkeepingDraftWorkbench: FC<BookkeepingDraftWorkbenchProps> = ({
       const blob = await compressImage(file);
       const voucherId = createVoucherId();
       await putVoucher(voucherId, blob);
+      await uploadVoucherIfLoggedIn(voucherId, blob);
       const next = items.map((item) => {
         if (!selectedSet.has(item.clientKey)) return item;
         if (voucherCount(item) >= MAX_VOUCHERS_PER_RECORD) return item;

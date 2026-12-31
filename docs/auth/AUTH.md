@@ -7,7 +7,7 @@
 | 最后更新 | 2026-12-18 |
 | 适用范围 | CRA 前端 `src/lib/sync/*`、`src/views/Mine.tsx`；`server/` FastAPI |
 | 关联代码 | `src/lib/sync/auth.ts`、`src/lib/sync/config.ts`、`server/app/services/auth.py` |
-| 关联文档 | [server/README.md](../../server/README.md) |
+| 关联文档 | [server/README.md](../../server/README.md)、[SYNC.md](../sync/SYNC.md) |
 
 **维护说明：** Logto 应用 / audience / 退出或同步鉴权变更时同步更新本文。
 

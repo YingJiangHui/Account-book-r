@@ -30,6 +30,7 @@ import {
 import { applyThemeKey } from "lib/themeTokens";
 import { moneyAdd, moneyRound, moneySum } from "lib/money";
 import { newUlid } from "lib/ulid";
+import { DATA_SYNCED_EVENT, markDeleted, markDirty } from "lib/sync";
 import useUpdate from "./useUpdate";
 
 type CategoryRecords = { "+": RecordItem[]; "-": RecordItem[] };
@@ -153,6 +154,29 @@ const useAppStore = (): AppStore => {
     if (ledger) applyThemeKey(ledger.themeKey);
   }, [currentLedgerId, ledgers]);
 
+  useEffect(() => {
+    const reload = () => {
+      const latest = getData();
+      const tags = latest.exploreTags.map((t) => normalizeExploreTag(t));
+      setExploreTags(tags);
+      setRecords(
+        sortRecord(
+          latest.records.map((r) =>
+            splitOverlayExploreId(normalizeRecord(r), tags),
+          ),
+        ),
+      );
+      setIncomeTags(latest.incomeTags.map((t) => ({ ...t })));
+      setMainTags(
+        normalizeMainTags(latest.mainTags).map((tag) => ({ ...tag })),
+      );
+      setLedgers(latest.ledgers.map((l) => ({ ...l })));
+      setCurrentLedgerIdState(latest.meta.currentLedgerId || MAIN_LEDGER_ID);
+    };
+    window.addEventListener(DATA_SYNCED_EVENT, reload);
+    return () => window.removeEventListener(DATA_SYNCED_EVENT, reload);
+  }, []);
+
   const currentLedger = useMemo(() => {
     return (
       ledgers.find((l) => l.id === currentLedgerId) ||
@@ -191,6 +215,7 @@ const useAppStore = (): AppStore => {
       exploreTags,
     );
     setRecords((rs) => sortRecord([...rs, next]));
+    void markDirty("records", [id]);
     return id;
   };
 
@@ -207,6 +232,7 @@ const useAppStore = (): AppStore => {
           recordVoucherMap,
         });
       }
+      void markDeleted("records", [id]);
       return next;
     });
   };
@@ -242,6 +268,7 @@ const useAppStore = (): AppStore => {
         }),
       ),
     );
+    void markDirty("records", [id]);
   };
 
   const findRecord = (id: string) => records.find((r) => r.id === id);
@@ -309,6 +336,7 @@ const useAppStore = (): AppStore => {
     const id = `explore-${nextId("exploreTagMaxId")}`;
     const tag: ExploreTag = { id, text, parent };
     setExploreTags((ts) => [...ts, tag]);
+    void markDirty("exploreTags", [id]);
     return tag;
   };
 
@@ -316,14 +344,17 @@ const useAppStore = (): AppStore => {
     const id = `income-${nextId("incomeTagMaxId")}`;
     const tag = { id, text };
     setIncomeTags((ts) => [...ts, tag]);
+    void markDirty("incomeTags", [id]);
     return tag;
   };
 
   const deleteExploreTag = (id: string) => {
     setExploreTags((ts) => ts.filter((t) => t.id !== id));
+    const touched: string[] = [];
     setRecords((rs) =>
       rs.map((r) => {
         if (r.exploreId !== id && r.overlayExploreId !== id) return r;
+        touched.push(r.id);
         return {
           ...r,
           exploreId: r.exploreId === id ? "" : r.exploreId,
@@ -331,12 +362,15 @@ const useAppStore = (): AppStore => {
         };
       }),
     );
+    void markDeleted("exploreTags", [id]);
+    if (touched.length) void markDirty("records", touched);
   };
 
   const updateExploreTag = (id: string, text: string) => {
     setExploreTags((ts) =>
       ts.map((t) => (t.id === id ? normalizeExploreTag({ ...t, text }) : t)),
     );
+    void markDirty("exploreTags", [id]);
   };
 
   const findExploreTag = (id: string) => exploreTags.find((t) => t.id === id);
@@ -351,6 +385,7 @@ const useAppStore = (): AppStore => {
       if (otherIndex < 0) return [...ts, tag];
       return [...ts.slice(0, otherIndex), tag, ...ts.slice(otherIndex)];
     });
+    void markDirty("mainTags", [id]);
     return tag;
   };
 
@@ -360,20 +395,24 @@ const useAppStore = (): AppStore => {
     setMainTags((ts) =>
       ts.map((tag) => (tag.id === id ? { ...tag, name: nextName } : tag)),
     );
+    void markDirty("mainTags", [id]);
   };
 
   const deleteMainTag = (id: string) => {
-    const childIds = new Set(
-      exploreTags.filter((tag) => tag.parent === id).map((tag) => tag.id),
-    );
+    const childIds = exploreTags
+      .filter((tag) => tag.parent === id)
+      .map((tag) => tag.id);
+    const childIdSet = new Set(childIds);
     setMainTags((ts) => ts.filter((tag) => tag.id !== id));
     setExploreTags((ts) => ts.filter((tag) => tag.parent !== id));
+    const touched: string[] = [];
     setRecords((rs) =>
       rs.map((record) => {
         const clearBase = record.base === id;
-        const clearSub = childIds.has(record.exploreId);
-        const clearOverlay = childIds.has(record.overlayExploreId);
+        const clearSub = childIdSet.has(record.exploreId);
+        const clearOverlay = childIdSet.has(record.overlayExploreId);
         if (!clearBase && !clearSub && !clearOverlay) return record;
+        touched.push(record.id);
         return {
           ...record,
           base: clearBase ? "" : record.base,
@@ -382,6 +421,9 @@ const useAppStore = (): AppStore => {
         };
       }),
     );
+    void markDeleted("mainTags", [id]);
+    if (childIds.length) void markDeleted("exploreTags", childIds);
+    if (touched.length) void markDirty("records", touched);
   };
 
   const recordLabel = (record: RecordItem) => {
@@ -411,6 +453,7 @@ const useAppStore = (): AppStore => {
     const ledger: Ledger = { id, name, themeKey, archived: false };
     setLedgers((ls) => [...ls, ledger]);
     setCurrentLedgerIdState(id);
+    void markDirty("ledgers", [id]);
     return ledger;
   };
 
@@ -419,6 +462,7 @@ const useAppStore = (): AppStore => {
     patch: Partial<Pick<Ledger, "name" | "themeKey" | "archived">>,
   ) => {
     setLedgers((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+    void markDirty("ledgers", [id]);
   };
 
   const archiveLedger = (id: string) => {
@@ -427,16 +471,21 @@ const useAppStore = (): AppStore => {
       ls.map((l) => (l.id === id ? { ...l, archived: true } : l)),
     );
     if (currentLedgerId === id) setCurrentLedgerIdState(MAIN_LEDGER_ID);
+    void markDirty("ledgers", [id]);
   };
 
   const restoreLedger = (id: string) => {
     setLedgers((ls) =>
       ls.map((l) => (l.id === id ? { ...l, archived: false } : l)),
     );
+    void markDirty("ledgers", [id]);
   };
 
   const deleteLedger = (id: string) => {
     if (id === MAIN_LEDGER_ID) return;
+    const removedRecordIds = records
+      .filter((r) => r.ledgerId === id)
+      .map((r) => r.id);
     setLedgers((ls) => ls.filter((l) => l.id !== id));
     setRecords((rs) => {
       const removedIds = rs
@@ -453,6 +502,8 @@ const useAppStore = (): AppStore => {
       return next;
     });
     if (currentLedgerId === id) setCurrentLedgerIdState(MAIN_LEDGER_ID);
+    void markDeleted("ledgers", [id]);
+    if (removedRecordIds.length) void markDeleted("records", removedRecordIds);
   };
 
   const exportData = () => snapshotExport();
@@ -475,6 +526,26 @@ const useAppStore = (): AppStore => {
     setLedgers(next.ledgers.map((l) => ({ ...l })));
     setCurrentLedgerIdState(next.meta.currentLedgerId || MAIN_LEDGER_ID);
     setTick((n) => n + 1);
+    void markDirty(
+      "records",
+      next.records.map((r) => r.id),
+    );
+    void markDirty(
+      "ledgers",
+      next.ledgers.map((l) => l.id),
+    );
+    void markDirty(
+      "mainTags",
+      next.mainTags.map((t) => t.id),
+    );
+    void markDirty(
+      "exploreTags",
+      next.exploreTags.map((t) => t.id),
+    );
+    void markDirty(
+      "incomeTags",
+      next.incomeTags.map((t) => t.id),
+    );
   };
 
   return {

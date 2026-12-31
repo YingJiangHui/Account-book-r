@@ -6,6 +6,8 @@
 
 生产构建须注入 `REACT_APP_LOGTO_*` 与 `REACT_APP_API_BASE_URL`，模板见 `.env.production.example`。
 
+登录与云同步说明见 [docs/auth/AUTH.md](docs/auth/AUTH.md)、[docs/sync/SYNC.md](docs/sync/SYNC.md)。
+
 ## 功能简介
 
 - **PWA 可安装 / 离线**：生产构建会注册 Service Worker，缓存应用壳；账目存 IndexedDB，首次打开后断网仍可查看与记账

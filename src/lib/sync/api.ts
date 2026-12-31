@@ -92,28 +92,44 @@ export async function syncPull(
   return (await res.json()) as SyncPullResponse;
 }
 
-/** POST /api/vouchers/upload (presign) — stub. */
-export async function requestVoucherUpload(opts?: {
-  voucherId?: string;
+export type VoucherUploadResult = {
+  id: string;
+  objectKey: string;
+  uploadUrl?: string | null;
+  contentType: string;
+};
+
+/** POST /api/vouchers/upload — 登录后把本地 Blob 传到服务端对象存储。 */
+export async function requestVoucherUpload(opts: {
+  voucherId: string;
+  file: Blob;
   contentType?: string;
-  presign?: boolean;
-}): Promise<unknown> {
+}): Promise<VoucherUploadResult | null> {
   if (!isLoggedIn()) return null;
   const { apiBaseUrl } = getLogtoConfig();
   const token = await requireAccessToken();
   const form = new FormData();
-  form.set("presign", String(opts?.presign ?? true));
-  form.set("content_type", opts?.contentType || "image/jpeg");
-  if (opts?.voucherId) form.set("voucher_id", opts.voucherId);
+  form.set("presign", "false");
+  form.set("content_type", opts.contentType || opts.file.type || "image/jpeg");
+  form.set("voucher_id", opts.voucherId);
+  form.set("file", opts.file, `${opts.voucherId}.jpg`);
   const res = await fetch(`${apiBaseUrl}/api/vouchers/upload`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
     body: form,
   });
   if (!res.ok) {
-    throw new Error(`voucher upload ${res.status}`);
+    const text = await res.text();
+    throw new Error(`voucher upload ${res.status}: ${text}`);
   }
-  return res.json();
+  return (await res.json()) as VoucherUploadResult;
+}
+
+/** GET /api/vouchers/{id} — 按需下载凭证图片。 */
+export async function downloadVoucher(voucherId: string): Promise<Blob | null> {
+  if (!isLoggedIn()) return null;
+  const res = await apiFetch(`/api/vouchers/${encodeURIComponent(voucherId)}`);
+  return res.blob();
 }
 
 export type LlmExtractMode = "image" | "text";

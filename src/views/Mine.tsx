@@ -46,9 +46,7 @@ import {
 } from "lib/backupZip";
 import { ExploreTag } from "lib/types";
 import {
-  applyPullToAppData,
   beginLogtoLogin,
-  buildSyncPushFromAppData,
   fetchMe,
   ensureAccessToken,
   isLoggedIn,
@@ -56,11 +54,8 @@ import {
   logout,
   logtoPasskeyAddUrl,
   logtoPasskeyManageUrl,
-  syncPull,
-  syncPush,
+  runFullSync,
 } from "lib/sync";
-import { getData } from "lib/db";
-import { newUlid } from "lib/ulid";
 
 const Mine = () => {
   const history = useHistory();
@@ -81,7 +76,6 @@ const Mine = () => {
     deleteMainTag,
     createExploreTag,
     deleteExploreTag,
-    importData,
   } = useContext(Context);
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -215,13 +209,7 @@ const Mine = () => {
     }
     setSyncHint("同步中…");
     try {
-      const data = getData();
-      await syncPush(buildSyncPushFromAppData(data), newUlid());
-      const pulled = await syncPull();
-      if (pulled) {
-        const merged = applyPullToAppData(getData(), pulled);
-        await importData(merged);
-      }
+      await runFullSync();
       setSyncHint("同步完成");
     } catch (error) {
       const offline =

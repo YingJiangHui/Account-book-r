@@ -18,6 +18,7 @@ export {
   batchCreateRecords,
   extractBookkeeping,
   fetchMe,
+  downloadVoucher,
   requestVoucherUpload,
   syncPull,
   syncPush,
@@ -33,3 +34,10 @@ export type {
 } from "./api";
 export { buildSyncPushFromAppData } from "./buildPayload";
 export { applyPullToAppData } from "./applyPull";
+export { runAutoPull, runFullSync } from "./runSync";
+export {
+  DATA_SYNCED_EVENT,
+  initSyncState,
+  markDeleted,
+  markDirty,
+} from "./localState";
